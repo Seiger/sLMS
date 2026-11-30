@@ -58,4 +58,6 @@ Widoki tabeli i listy pokazują główny obraz z ogólnych ustawień kursu. W ta
 
 ## Zwarta struktura kursu
 
+Moduły i testy pokazują tytuł oraz licznik w jednym wierszu. Czas lekcji znajduje się po prawej, a długie tytuły lekcji są zawijane. Pełny skrócony tytuł modułu jest dostępny w podpowiedzi. Struktura i menu ustawień mają mniejsze odstępy przy zachowaniu rozmiaru czcionki.
+
 Drzewo nie ma osobnych strzałek ani uchwytu sortowania. Przeciągaj moduły za ikonę folderu, a lekcje za ikonę dokumentu. Moduły pozostają w kursie, lekcje w swoim module; test ma stałe miejsce. Menu kontekstowe otwiera się prawym przyciskiem, kliknięciem ikony, Shift+F10 lub klawiszem menu kontekstowego. Dla modułu: ustawienia, nowa lekcja, test (poza wstępem) oraz przesunięcie wyżej/niżej. Dla lekcji: edycja i przesuwanie. Dla testu: edycja. Bez prawa zapisu dostępne jest tylko otwieranie. Obsługiwane są strzałki, Home/End i Escape; fokus wraca do drzewa.

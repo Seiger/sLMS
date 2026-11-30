@@ -183,8 +183,12 @@
                                 >
                                     <x-evo::icon name="folder" />
                                 </button>
-                                <button type="button" class="slms-workspace__link" @if(in_array($selection, ['module', 'module-details'], true) && $moduleId === $outlineModule->id) aria-current="page" @endif x-on:click="go('module', {{ $outlineModule->id }})">
-                                    <span class="slms-workspace__node-text"><span class="slms-workspace__node-title">{{ $outlineModule->title }}</span><small>@if($outlineModule->kind === 'introduction')@lang('sLMS::workspace.introduction') · @endif{{ $outlineModule->lessons->count() }} @lang('sLMS::workspace.lectures')</small></span>
+                                <button type="button" class="slms-workspace__link" title="{{ $outlineModule->title }}" @if(in_array($selection, ['module', 'module-details'], true) && $moduleId === $outlineModule->id) aria-current="page" @endif x-on:click="go('module', {{ $outlineModule->id }})">
+                                    <span class="slms-workspace__node-text">
+                                        <span class="slms-workspace__node-title">{{ $outlineModule->title }}</span>
+                                        @if($outlineModule->kind === 'introduction')<small class="slms-workspace__node-meta">@lang('sLMS::workspace.introduction')</small>@endif
+                                        <small class="slms-workspace__node-count" title="{{ $outlineModule->lessons->count() }} @lang('sLMS::workspace.lectures')" aria-label="{{ $outlineModule->lessons->count() }} @lang('sLMS::workspace.lectures')">{{ $outlineModule->lessons->count() }}</small>
+                                    </span>
                                 </button>
                             </div>
                             <div x-show="expanded" class="slms-workspace__children">
@@ -210,8 +214,11 @@
                                             >
                                                 <x-evo::icon name="file-text" />
                                             </button>
-                                            <button type="button" class="slms-workspace__link" @if($selection === 'lesson' && $modalRecordId === $lesson->id) aria-current="page" @endif x-on:click="go('lesson', {{ $lesson->id }})">
-                                                <span class="slms-workspace__node-text"><span class="slms-workspace__node-title">{{ $lesson->title }}</span><small>{{ \Seiger\sLMS\Support\LessonMedia::duration($lesson->duration_seconds) ?: __('sLMS::workspace.lecture') }}@if(!$lesson->published) · @lang('sLMS::global.courses.draft')@endif</small></span>
+                                            <button type="button" class="slms-workspace__link" title="{{ $lesson->title }}" @if($selection === 'lesson' && $modalRecordId === $lesson->id) aria-current="page" @endif x-on:click="go('lesson', {{ $lesson->id }})">
+                                                <span class="slms-workspace__node-text">
+                                                    <span class="slms-workspace__node-title">{{ $lesson->title }}@if(!$lesson->published)<small class="slms-workspace__node-draft">@lang('sLMS::global.courses.draft')</small>@endif</span>
+                                                    @if($lesson->duration_seconds)<small class="slms-workspace__node-meta">{{ \Seiger\sLMS\Support\LessonMedia::duration($lesson->duration_seconds) }}</small>@endif
+                                                </span>
                                             </button>
                                         </div>
                                     @endforeach
@@ -228,7 +235,7 @@
                                         x-on:click.stop="openOutlineMenu($event)"
                                     ><x-evo::icon name="clipboard-check" /></button>
                                     <button type="button" class="slms-workspace__link" @if(in_array($selection, ['assessment', 'assessment-list', 'question', 'new-question'], true) && $moduleId === $outlineModule->id) aria-current="page" @endif x-on:click="go('assessment', {{ $outlineModule->id }})">
-                                        <span class="slms-workspace__node-text"><span class="slms-workspace__node-title">@lang('sLMS::global.assessment.title')</span><small>{{ $outlineModule->assessment?->questions_count ?? 0 }} @lang('sLMS::workspace.questions')</small></span>
+                                        <span class="slms-workspace__node-text"><span class="slms-workspace__node-title">@lang('sLMS::global.assessment.title')</span><small class="slms-workspace__node-count" title="{{ $outlineModule->assessment?->questions_count ?? 0 }} @lang('sLMS::workspace.questions')" aria-label="{{ $outlineModule->assessment?->questions_count ?? 0 }} @lang('sLMS::workspace.questions')">{{ $outlineModule->assessment?->questions_count ?? 0 }}</small></span>
                                     </button>
                                 </div>
                                 @endif

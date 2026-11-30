@@ -7,30 +7,32 @@
     .slms-workspace__tabs { padding: 0 calc(22 * var(--slms-unit)); }
     .slms-workspace__layout { display: grid; grid-template-columns: minmax(calc(260 * var(--slms-unit)), calc(320 * var(--slms-unit))) minmax(0, 1fr); }
     .slms-workspace__layout--settings { grid-template-columns: calc(240 * var(--slms-unit)) minmax(0, 1fr); }
-    .slms-workspace__outline { padding: calc(18 * var(--slms-unit)) calc(12 * var(--slms-unit)); border-right: 1px solid var(--evo-ui-border); align-self: start; position: sticky; top: 0; max-height: 100vh; overflow-y: auto; }
+    .slms-workspace__outline { padding: calc(8 * var(--slms-unit)); border-right: 1px solid var(--evo-ui-border); align-self: start; position: sticky; top: 0; max-height: 100vh; overflow-y: auto; scrollbar-width: thin; }
     .slms-workspace__outline-header, .slms-workspace__editor-header { display: flex; align-items: center; justify-content: space-between; gap: calc(12 * var(--slms-unit)); margin-bottom: calc(18 * var(--slms-unit)); }
     .slms-workspace h3 { margin: 0; font-size: 1rem; }
-    .slms-workspace__module { margin-bottom: calc(4 * var(--slms-unit)); }
-    .slms-workspace__node { display: flex; align-items: center; min-width: 0; position: relative; border-radius: 5px; }
+    .slms-workspace__module { margin-bottom: calc(2 * var(--slms-unit)); }
+    .slms-workspace__node { display: flex; align-items: center; min-width: 0; min-height: calc(30 * var(--slms-unit)); position: relative; border-radius: 4px; }
     .slms-workspace__node:hover { background: var(--evo-ui-surface-muted); }
     .slms-workspace__node.is-active { background: var(--evo-ui-primary-soft); color: var(--evo-ui-primary); }
-    .slms-workspace__outline > .slms-workspace__link { width: 100%; border-radius: 5px; margin-bottom: calc(4 * var(--slms-unit)); }
+    .slms-workspace__outline > .slms-workspace__link { width: 100%; min-height: calc(30 * var(--slms-unit)); padding: calc(4 * var(--slms-unit)) calc(8 * var(--slms-unit)); line-height: 1.25; border-radius: 4px; margin-bottom: calc(2 * var(--slms-unit)); }
     .slms-workspace__link.is-active { background: var(--evo-ui-primary-soft); color: var(--evo-ui-primary); }
     .slms-workspace__link, .slms-workspace__fold { display: flex; align-items: center; gap: calc(8 * var(--slms-unit)); border: 0; background: transparent; color: inherit; padding: calc(10 * var(--slms-unit)) calc(7 * var(--slms-unit)); cursor: pointer; }
     .slms-workspace__link { flex: 1; min-width: 0; text-align: left; overflow-wrap: anywhere; }
     .slms-workspace__link > svg { flex-shrink: 0; width: calc(18 * var(--slms-unit)); height: calc(18 * var(--slms-unit)); }
-    .slms-workspace__link small { display: block; font-size: .75rem; color: var(--evo-ui-muted); margin-top: calc(2 * var(--slms-unit)); }
-    /* Keep the course tree compact without changing the editor or settings navigation. */
-    .slms-workspace__outline:has(.slms-workspace__module) { padding: calc(12 * var(--slms-unit)) calc(8 * var(--slms-unit)); scrollbar-width: thin; }
-    .slms-workspace__outline-header { margin-bottom: calc(10 * var(--slms-unit)); padding-inline: calc(4 * var(--slms-unit)); }
-    .slms-workspace__node > .slms-workspace__link { padding: calc(6 * var(--slms-unit)); line-height: 1.35; }
-    .slms-workspace__node-text { display: block; min-width: 0; flex: 1; }
-    .slms-workspace__node-title { display: block; overflow-wrap: break-word; }
-    .slms-workspace__node small { line-height: 1.3; margin-top: calc(1 * var(--slms-unit)); }
-    .slms-workspace__fold { padding: calc(6 * var(--slms-unit)) calc(2 * var(--slms-unit)); flex: 0 0 calc(24 * var(--slms-unit)); justify-content: center; }
+    /* Share a compact row rhythm between the outline and settings; keep editor spacing intact. */
+    .slms-workspace__outline-header { margin-bottom: calc(8 * var(--slms-unit)); padding-inline: calc(4 * var(--slms-unit)); }
+    .slms-workspace__outline-header > .evo-ui-btn { width: calc(30 * var(--slms-unit)); height: calc(30 * var(--slms-unit)); min-height: 0; padding: 0; }
+    .slms-workspace__node > .slms-workspace__link { padding: calc(4 * var(--slms-unit)); line-height: 1.25; }
+    .slms-workspace__node-text { display: flex; align-items: baseline; gap: calc(8 * var(--slms-unit)); min-width: 0; flex: 1; }
+    .slms-workspace__node-title { display: block; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    [data-slms-outline-kind="lesson"] .slms-workspace__node-title { white-space: normal; overflow-wrap: break-word; }
+    .slms-workspace__node-meta, .slms-workspace__node-count { flex: 0 0 auto; font-size: .75rem; line-height: 1.25; color: var(--evo-ui-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .slms-workspace__node-count { min-width: 1.6em; padding: 0 .3em; border: 1px solid var(--evo-ui-border); border-radius: 4px; text-align: center; }
+    .slms-workspace__node-draft { display: block; font-size: .75rem; line-height: 1.25; color: var(--evo-ui-muted); }
+    .slms-workspace__fold { padding: calc(4 * var(--slms-unit)) 0; flex: 0 0 calc(22 * var(--slms-unit)); justify-content: center; }
     .slms-workspace__fold > svg { width: calc(16 * var(--slms-unit)); height: calc(16 * var(--slms-unit)); }
-    .slms-workspace__children { margin-left: calc(24 * var(--slms-unit)); padding-left: calc(4 * var(--slms-unit)); border-left: 1px solid var(--evo-ui-border); }
-    .slms-workspace__node-icon { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 calc(28 * var(--slms-unit)); width: calc(28 * var(--slms-unit)); height: calc(30 * var(--slms-unit)); padding: 0; border: 0; border-radius: 4px; color: inherit; background: transparent; cursor: pointer; }
+    .slms-workspace__children { margin-left: calc(22 * var(--slms-unit)); padding-left: calc(4 * var(--slms-unit)); border-left: 1px solid var(--evo-ui-border); }
+    .slms-workspace__node-icon { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 calc(24 * var(--slms-unit)); width: calc(24 * var(--slms-unit)); height: calc(28 * var(--slms-unit)); padding: 0; border: 0; border-radius: 4px; color: inherit; background: transparent; cursor: pointer; }
     .slms-workspace__node-icon[draggable="true"] { cursor: grab; touch-action: none; user-select: none; }
     .slms-workspace__node-icon[draggable="true"]:active { cursor: grabbing; }
     .slms-workspace__node-icon > svg { width: calc(18 * var(--slms-unit)); height: calc(18 * var(--slms-unit)); pointer-events: none; }

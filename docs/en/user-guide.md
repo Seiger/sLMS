@@ -58,4 +58,6 @@ The table and list views show the main course image from the general settings. I
 
 ## Compact course outline
 
+Modules and tests show their title and count on one row. Lecture duration appears on the right; long lecture titles wrap. A truncated module title is available in its tooltip. The outline and settings menu use compact spacing while retaining their font size.
+
 The tree has no separate reorder arrows or grip. Drag modules by their folder icons and lectures by their document icons. Modules stay within the course, lectures within their module; the test has a fixed position. Open the context menu with a right-click, an icon click, Shift+F10 or the context-menu key. Module actions are settings, add lecture, test (except introductions), and move up/down. Lectures offer edit and move; tests offer edit. Read-only managers can only open items. Arrow keys, Home/End and Escape are supported; closing restores keyboard focus to the tree.
