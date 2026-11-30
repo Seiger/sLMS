@@ -13,6 +13,6 @@ php artisan package:installrequire seiger/slms dev-main
 php artisan migrate --path=vendor/seiger/slms/database/migrations
 ```
 
-When updating an existing installation, run the migration command again. It creates any missing sLMS tables and preserves existing data.
+When updating an existing installation, run the migration command again. It adds missing tables and columns while preserving existing course data.
 
 Open **Modules → Courses** in the manager. To add a course, select **Courses**.

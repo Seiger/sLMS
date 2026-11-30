@@ -149,6 +149,9 @@ class AssessmentTableData implements ModuleTableProvider
 
         return $modules->getModel()->getConnection()->transaction(function () use ($modules, $id, $validated): int {
             $module = (clone $modules)->lockForUpdate()->findOrFail($this->context['module']);
+            if ($module->kind === 'introduction') {
+                throw new HttpException(422, __('sLMS::workspace.introduction_has_test'));
+            }
             $question = $id === null ? null : $this->questions()->findOrFail($id);
             if ($question && $question->revision !== (int) $validated['revision']) {
                 throw ValidationException::withMessages(['modalData.prompt' => __('sLMS::global.assessment.stale')]);

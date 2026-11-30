@@ -3,6 +3,7 @@
 use EvolutionCMS\ServiceProvider;
 use EvoUI\EvoUI;
 use Seiger\sLMS\Components\CatalogueTable;
+use Seiger\sLMS\Components\CourseWorkspace;
 use Seiger\sLMS\Components\ModulePanel;
 
 /**
@@ -47,6 +48,7 @@ class sLMSServiceProvider extends ServiceProvider
             $ui = $this->app->make(EvoUI::class);
             $ui->registerComponent('slms.module-panel', ModulePanel::class);
             $ui->registerComponent('slms.catalogue-table', CatalogueTable::class);
+            $ui->registerComponent('slms.course-workspace', CourseWorkspace::class);
 
             $this->registerManagerMenuLabel();
         }
@@ -80,4 +82,5 @@ class sLMSServiceProvider extends ServiceProvider
             $originalName = null;
         });
     }
+
 }

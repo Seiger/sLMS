@@ -20,6 +20,27 @@ class CatalogueTable extends ModuleTable
     #[Locked]
     public array $context = [];
 
+    public function selectRow(int $id): void
+    {
+        if ($this->preset === 'slms.courses') {
+            $this->openStructure($id);
+        } else {
+            parent::selectRow($id);
+        }
+    }
+
+    public function openEditModal(?int $id = null): void
+    {
+        if ($this->preset === 'slms.courses') {
+            ManagerAccess::authorize();
+            if ($id = $id ?: $this->selectedId) {
+                $this->dispatch('slms-open-course', id: $id, section: 'settings')->to(ModulePanel::class);
+            }
+            return;
+        }
+        parent::openEditModal($id);
+    }
+
     /**
      * Ask the owning panel to open the selected course or module.
      *
@@ -70,6 +91,10 @@ class CatalogueTable extends ModuleTable
         $creating = $this->modalMode === 'create';
         $page = $this->page;
         parent::saveModal();
+
+        if ($creating && $this->preset === 'slms.courses' && $this->selectedId) {
+            $this->openStructure($this->selectedId);
+        }
 
         if ($this->preset !== 'slms.courses') {
             $target = $creating ? $this->lastPageNumber() : $page;

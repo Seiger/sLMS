@@ -3,15 +3,20 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
+use Seiger\sLMS\Support\LessonMediaUpgrade;
 
 /**
- * Defines the sLMS catalogue, editable assessments and learner attempts.
+ * Defines the complete sLMS schema and upgrades legacy lesson media without losing its source.
  *
- * @since 0.1.0
+ * @since 0.2.0
  */
 return new class extends Migration
 {
+    private const MEDIA_PREDECESSOR = '2026_11_17_000003_create_s_lms_schema';
+
     private const PREVIOUS_SCHEMA = '2026_11_17_000001_create_s_lms_schema';
+
+    private const PREVIOUS_ATTEMPTS_SCHEMA = '2026_11_17_000002_create_s_lms_schema';
 
     private const PREVIOUS_MIGRATIONS = [
         's_lms_courses' => '2026_11_16_000001_create_s_lms_courses_table',
@@ -25,7 +30,7 @@ return new class extends Migration
     /**
      * Create the missing tables in foreign-key dependency order.
      *
-     * @since 0.1.0
+     * @since 0.2.0
      */
     public function up(): void
     {
@@ -34,24 +39,45 @@ return new class extends Migration
                 Schema::create($table, $definition);
             }
         }
+
+        if (!Schema::hasColumn('s_lms_courses', 'details')) {
+            Schema::table('s_lms_courses', static function (Blueprint $table): void {
+                $table->json('details')->nullable();
+            });
+        }
+        if (!Schema::hasColumn('s_lms_modules', 'kind')) {
+            Schema::table('s_lms_modules', static function (Blueprint $table): void {
+                $table->string('kind', 24)->default('module');
+            });
+        }
+        foreach (['video_url', 'duration_seconds', 'attachments', 'details'] as $column) {
+            if (!Schema::hasColumn('s_lms_lessons', $column)) {
+                Schema::table('s_lms_lessons', static function (Blueprint $table) use ($column): void {
+                    match ($column) {
+                        'video_url' => $table->text($column)->nullable(),
+                        'duration_seconds' => $table->unsignedInteger($column)->nullable(),
+                        default => $table->json($column)->nullable(),
+                    };
+                });
+            }
+        }
+        LessonMediaUpgrade::run();
     }
 
     /**
      * Reverse this migration without dropping tables installed by earlier sLMS migrations.
      *
-     * @since 0.1.0
+     * @since 0.2.0
      */
     public function down(): void
     {
         $repository = app('migration.repository');
         $previous = $repository->repositoryExists() ? $repository->getRan() : [];
-        $hasPreviousSchema = in_array(self::PREVIOUS_SCHEMA, $previous, true);
-
+        // An upgrade rollback must not discard source backups or existing learning data.
+        if (array_intersect($previous, [self::MEDIA_PREDECESSOR, self::PREVIOUS_ATTEMPTS_SCHEMA, self::PREVIOUS_SCHEMA, ...array_values(self::PREVIOUS_MIGRATIONS)])) {
+            return;
+        }
         foreach (array_reverse(array_keys($this->tables())) as $table) {
-            $legacyMigration = self::PREVIOUS_MIGRATIONS[$table] ?? null;
-            if ($legacyMigration !== null && ($hasPreviousSchema || in_array($legacyMigration, $previous, true))) {
-                continue;
-            }
             Schema::dropIfExists($table);
         }
     }
@@ -60,7 +86,7 @@ return new class extends Migration
      * Define the complete package schema in creation order.
      *
      * @return array<string, Closure(Blueprint): void>
-     * @since 0.1.0
+     * @since 0.2.0
      */
     private function tables(): array
     {
@@ -73,6 +99,7 @@ return new class extends Migration
                 $table->string('title');
                 $table->text('description')->nullable();
                 $table->boolean('published')->default(false);
+                $table->json('details')->nullable();
                 $table->timestamps();
             },
             's_lms_modules' => static function (Blueprint $table): void {
@@ -82,6 +109,7 @@ return new class extends Migration
                 $table->string('slug', 191);
                 $table->string('title');
                 $table->text('description')->nullable();
+                $table->string('kind', 24)->default('module');
                 $table->unsignedInteger('position')->default(0);
                 $table->boolean('published')->default(false);
                 $table->timestamps();
@@ -96,6 +124,10 @@ return new class extends Migration
                 $table->string('slug', 191);
                 $table->string('title');
                 $table->longText('content')->nullable();
+                $table->text('video_url')->nullable();
+                $table->unsignedInteger('duration_seconds')->nullable();
+                $table->json('attachments')->nullable();
+                $table->json('details')->nullable();
                 $table->unsignedInteger('position')->default(0);
                 $table->boolean('published')->default(false);
                 $table->timestamps();

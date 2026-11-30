@@ -8,7 +8,9 @@ sidebar_position: 6
 
 Le catalogue comporte trois niveaux. Un `Course` (`s_lms_courses`) contient des `Module` (`s_lms_modules`), qui contiennent des `Lesson` (`s_lms_lessons`). Les modules et les leçons sont ordonnés par position et par ID.
 
-Le titre est obligatoire. Le slug est unique parmi les cours et utilise des lettres latines minuscules, des chiffres et des traits d’union entre les mots. L’ID de ressource est facultatif et doit désigner une ressource Evo existante et non supprimée. Un nouveau cours est un brouillon par défaut.
+Le titre est obligatoire. Le slug est unique parmi les cours et contient des lettres latines minuscules, des chiffres et des traits d’union entre les mots. Un nouveau cours est un brouillon par défaut.
+
+L’éditeur stocke les paramètres généraux et de certificat, le contenu, les notifications et le SEO dans `s_lms_courses.details`. Les clés de langue sont `uk` et `en`. La colonne `resource_id` conserve les associations existantes ; le formulaire ne l’affiche pas et ne la modifie pas.
 
 Le slug d’un module est unique dans son cours et celui d’une leçon dans son module. Le réordonnancement préserve les identifiants et les liens de parenté.
 

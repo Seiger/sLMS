@@ -13,6 +13,7 @@ use Seiger\sLMS\Models\Course;
 use Seiger\sLMS\Models\Lesson;
 use Seiger\sLMS\Models\Module;
 use Seiger\sLMS\Support\ManagerAccess;
+use Seiger\sLMS\Support\LessonMedia;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -138,7 +139,10 @@ class CurriculumTableData implements ModuleTableProvider
     {
         ManagerAccess::authorize(write: true);
 
-        return ['title' => '', 'slug' => '', $this->bodyField() => '', 'published' => false];
+        return ['title' => '', 'slug' => '', $this->bodyField() => '', 'published' => false]
+            + ($this->lessons
+                ? ['video_url' => '', 'duration' => '', 'attachments' => [], 'details' => ['image' => '', 'list_image' => '']]
+                : ['kind' => 'module']);
     }
 
     /**
@@ -151,7 +155,17 @@ class CurriculumTableData implements ModuleTableProvider
     {
         ManagerAccess::authorize(write: true);
 
-        return $this->records($this->parent())->findOrFail($id)->only(['title', 'slug', $this->bodyField(), 'published']);
+        $record = $this->records($this->parent())->findOrFail($id);
+        $data = $record->only(['title', 'slug', $this->bodyField(), 'published']);
+        if ($this->lessons) {
+            $data += ['video_url' => $record->video_url ?? '', 'duration' => LessonMedia::duration($record->duration_seconds),
+                'attachments' => $record->attachments ?? [], 'details' => [
+                    'image' => $record->details['image'] ?? '', 'list_image' => $record->details['list_image'] ?? '',
+                ]];
+        } else {
+            $data['kind'] = $record->kind;
+        }
+        return $data;
     }
 
     /**
@@ -287,12 +301,42 @@ class CurriculumTableData implements ModuleTableProvider
             $slug->ignore($record);
         }
 
-        return Validator::make(['modalData' => $data], [
+        $rules = [
             'modalData.title' => ['required', 'string', 'max:255'],
             'modalData.slug' => ['required', 'string', 'max:191', 'regex:/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/', $slug],
             'modalData.' . $body => $this->lessons ? ['nullable', 'string'] : ['nullable', 'string', 'max:16000'],
             'modalData.published' => ['required', 'boolean'],
-        ], [
+        ];
+        if ($this->lessons) {
+            // Older callers may omit new fields; omission must never erase stored media.
+            $data += ['video_url' => $record->video_url ?? '', 'duration' => LessonMedia::duration($record->duration_seconds),
+                'attachments' => $record->attachments ?? [], 'details' => array_intersect_key($record->details ?? [], array_flip(['image', 'list_image']))];
+            $safePath = static function ($attribute, $value, $fail): void {
+                if (is_string($value) && $value !== '' && !LessonMedia::safePath($value)) {
+                    $fail(__('sLMS::workspace.invalid_media_path'));
+                }
+            };
+            $rules += [
+                'modalData.video_url' => ['nullable', 'url:http,https', 'max:2048'],
+                'modalData.duration' => ['nullable', 'string', 'max:32', static function ($attribute, $value, $fail): void {
+                    try { LessonMedia::seconds($value); } catch (\InvalidArgumentException) { $fail(__('sLMS::workspace.invalid_duration')); }
+                }],
+                'modalData.attachments' => ['present', 'array', 'list'],
+                'modalData.attachments.*' => ['array:title,path'],
+                'modalData.attachments.*.title' => ['required', 'string', 'max:255'],
+                'modalData.attachments.*.path' => ['required', 'string', 'max:2048', $safePath],
+                'modalData.details' => ['array:image,list_image'],
+                'modalData.details.image' => ['nullable', 'string', 'max:2048', $safePath],
+                'modalData.details.list_image' => ['nullable', 'string', 'max:2048', $safePath],
+            ];
+        } else {
+            $data['kind'] ??= $record->kind ?? 'module';
+            $rules['modalData.kind'] = ['required', 'in:module,introduction'];
+            if ($data['kind'] === 'introduction' && $record->exists && $record->assessment()->whereHas('questions')->exists()) {
+                throw ValidationException::withMessages(['modalData.kind' => __('sLMS::workspace.introduction_has_test')]);
+            }
+        }
+        $validated = Validator::make(['modalData' => $data], $rules, [
             'modalData.slug.regex' => __('sLMS::global.courses.slug_help'),
             'modalData.slug.unique' => __('sLMS::global.curriculum.slug_taken'),
         ], [
@@ -301,6 +345,13 @@ class CurriculumTableData implements ModuleTableProvider
             'modalData.' . $body => __($this->lessons ? 'sLMS::global.curriculum.content' : 'sLMS::global.courses.description'),
             'modalData.published' => __('sLMS::global.courses.published'),
         ])->validate()['modalData'];
+        if ($this->lessons) {
+            $validated['video_url'] = ($validated['video_url'] ?? '') === '' ? null : $validated['video_url'];
+            $validated['duration_seconds'] = LessonMedia::seconds($validated['duration'] ?? '');
+            unset($validated['duration']);
+            $validated['details'] = array_replace($record->details ?? [], $validated['details'] ?? []);
+        }
+        return $validated;
     }
 
     /**

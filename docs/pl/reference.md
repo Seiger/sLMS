@@ -8,7 +8,9 @@ sidebar_position: 6
 
 Katalog ma trzy poziomy. `Course` (`s_lms_courses`) zawiera rekordy `Module` (`s_lms_modules`), które zawierają rekordy `Lesson` (`s_lms_lessons`). Moduły i lekcje są porządkowane według pozycji i ID.
 
-Tytuł jest wymagany. Slug jest unikatowy wśród kursów i składa się z małych liter łacińskich, cyfr i łączników między słowami. Opcjonalny ID zasobu musi wskazywać istniejący, nieusunięty zasób Evo. Nowy kurs jest domyślnie szkicem.
+Tytuł jest wymagany. Slug jest unikalny wśród kursów i składa się z małych liter łacińskich, cyfr i łączników między słowami. Nowy kurs jest domyślnie szkicem.
+
+Edytor zapisuje ustawienia ogólne i certyfikatu, treści, powiadomienia i SEO w `s_lms_courses.details`. Klucze języków to `uk` i `en`. Kolumna `resource_id` zachowuje istniejące powiązania. Formularz jej nie pokazuje ani nie zmienia.
 
 Slug modułu jest unikalny w obrębie kursu, a slug lekcji w obrębie modułu. Zmiana kolejności zachowuje identyfikatory i powiązania pozycji.
 

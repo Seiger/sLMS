@@ -8,21 +8,25 @@ sidebar_position: 3
 
 **Overview** shows the number of courses, modules and lessons, the share of published courses and drafts, and the number of courses created today, in the last 7 days and in the last 30 days. Both periods include today.
 
-In **Courses**, search by title or slug, filter by publication status, and switch between table and list views. Select **Create course** to add a record. To edit an existing course, select its row and click **Edit**.
+In **Courses**, search by title or slug, filter by publication status, and switch between table and list views. Click a course row to open its workspace. The only row action is **Edit**, which opens **Course settings**. Creating a course opens its programme.
 
-Enter a title. Add a description, the ID of a public Evo page and a publication status as needed. If the slug is blank, sLMS derives it from the title on creation or keeps the existing slug on edit.
+Enter a title on the **General** tab. A new course gets a slug from its title. You can edit it on the **SEO** tab. Renaming a saved course keeps its current slug.
+
+Use the **UA** and **EN** tabs to edit headings and summaries and to add and reorder header, video, and topic blocks. Certificate settings and notification templates have their own tabs. The editor saves these settings; issuing certificates and sending notifications require separate integrations. Use **Publication** to publish the course.
 
 ## Modules and lessons
 
-In a course row, select **Modules** to open the course outline. In a module row, select **Lessons** to see its lessons. Use the button above the table to go up one level.
+On **Course programme**, the outline stays on the left and the selected item editor appears on the right. Select a module to edit its title, description, and publication status. The plus button above the outline creates a module. In the module editor, select **Add lecture** or **Module test**.
 
-Select **Create module** or **Create lesson**. To edit a record, use the pencil button in its row. The module form has a description field and the lesson form has a content field. New records are drafts unless you mark them as published.
+Select a lecture in the outline to edit its content with the configured Evo rich text editor. New modules and lectures start as drafts. Saving keeps the current item open.
 
-New records appear at the end of the list. Drag a row by its handle or use the arrows in the **Order** column. The new order is saved immediately.
+Drag modules by their folder icons and lectures by their document icons, or use Move up/down in the context menu. Order changes are saved immediately. Modules are ordered within the course and lectures within their own module. Each module has one test, shown after its lectures, with its own question list.
+
+Before moving to another item, settings, or the catalogue, the editor offers to save or discard unsaved changes or cancel navigation. **Course settings** contains course fields, translated content, certificate settings, notifications, and SEO.
 
 ## Module test
 
-Select **Test** in a learning module’s row. In the list of questions, select **Create question** or use the pencil button next to an existing question.
+Select **Test** under a module to open its question list on the right. **Create question** and the pencil action open the question editor in the same area. **Back to test questions** returns to the list.
 
 Enter the question and at least two answer options. Tick **Correct answer** for every correct option. You can add, remove, and move options in the question form. Save the question to apply your changes.
 
@@ -33,3 +37,25 @@ Managers with read-only access can view questions and option counts. The editor 
 An Evo web user opens the published module’s test at `/slms/modules/{module}/test`. Select **Start or resume test** to continue an open attempt.
 
 Select one or more options for each question. **Save draft** saves your choices. **Submit test** closes the attempt and shows the score. You can start another attempt once it is complete.
+
+## Course programme editor
+
+The workspace uses the available manager width, with the course outline on the left and the selected item on the right. An Introduction section has no test; a learning module has one test. Drag modules by their folder icons and lectures by their document icons, or use Move up/down in the context menu.
+
+A module opens its lecture list with duration and publication status. Module settings contains its title, description and section type. Lectures have separate video URL, duration, rich description and attachment fields. Enter duration in minutes (`22`, `9.5`) or `min:ss` (`22:00`, `9:30`). Give each attachment a title and select its file using the Evo UI file browser, or enter an HTTP(S) URL. Removing an attachment removes the reference only; the disk file remains. Images and the editable alias are under Additional settings.
+
+Tests open on the first question. Use the question selector, previous/next buttons or All questions table. Save applies to the current item. Navigation from a changed form offers save, discard or stay.
+
+Course settings has six sections: General, Course page, Certificate, Notifications, SEO and Publication. Course page, Notifications and SEO switch between UA/EN inside the section. On narrow screens a navigation button opens the outline.
+
+## Wide workspace sizing
+
+The course outline, editor spacing, icons and maximum form width use the shared Evo UI sizing token. At Full HD the outline stays 320 px wide; on wide workspaces it grows to about 427 px. At 4K with OS/browser scaling, the effective iframe width controls sizing. Narrow navigation and the unsaved-form guard keep their existing behavior.
+
+## Course list covers
+
+The table and list views show the main course image from the general settings. In the table, hover over its thumbnail to see a large preview, as in sArticles. The preview disappears when the pointer leaves. Courses without a cover display an icon.
+
+## Compact course outline
+
+The tree has no separate reorder arrows or grip. Drag modules by their folder icons and lectures by their document icons. Modules stay within the course, lectures within their module; the test has a fixed position. Open the context menu with a right-click, an icon click, Shift+F10 or the context-menu key. Module actions are settings, add lecture, test (except introductions), and move up/down. Lectures offer edit and move; tests offer edit. Read-only managers can only open items. Arrow keys, Home/End and Escape are supported; closing restores keyboard focus to the tree.

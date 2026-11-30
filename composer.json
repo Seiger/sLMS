@@ -5,6 +5,7 @@
     "license": "GPL-3.0-or-later",
     "require": {
         "php": "^8.4",
+        "ext-dom": "*",
         "evolution-cms/evolution": "^3.5",
         "evolution-cms/evo-ui": "^1.3"
     },

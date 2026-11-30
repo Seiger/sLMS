@@ -16,7 +16,7 @@ class Module extends Model
 {
     protected $table = 's_lms_modules';
 
-    protected $fillable = ['slug', 'title', 'description', 'position', 'published'];
+    protected $fillable = ['slug', 'title', 'description', 'kind', 'position', 'published'];
 
     protected $casts = ['position' => 'integer', 'published' => 'boolean'];
 

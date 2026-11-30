@@ -45,8 +45,25 @@ $table = static function (string $kind, string $body, string $bodyLabel, string 
             'icon' => $icon,
             'fields' => [
                 ['name' => 'title', 'type' => 'text', 'label' => 'sLMS::global.courses.title', 'rules' => ['required']],
-                ['name' => 'slug', 'type' => 'text', 'label' => 'sLMS::global.courses.slug', 'help' => 'sLMS::global.curriculum.slug_help'],
-                ['name' => $body, 'type' => 'textarea', 'label' => $bodyLabel, 'rows' => $kind === 'lesson' ? 8 : 4],
+                ['name' => 'slug', 'type' => 'alias', 'source' => ['title'], 'label' => 'sLMS::global.courses.slug', 'help' => 'sLMS::global.curriculum.slug_help'],
+                ...($kind === 'lesson' ? [
+                    ['name' => 'video_url', 'type' => 'url', 'label' => 'sLMS::workspace.video_url'],
+                    ['name' => 'duration', 'type' => 'text', 'label' => 'sLMS::workspace.duration', 'placeholder' => '22:00', 'help' => 'sLMS::workspace.duration_help'],
+                    ['name' => 'content', 'type' => 'editor', 'label' => 'sLMS::workspace.lecture_content', 'height' => '260px'],
+                    ['name' => 'attachments', 'type' => 'repeater', 'label' => 'sLMS::workspace.attachments', 'view' => 'sLMS::workspace.attachments',
+                        'add_label' => 'sLMS::workspace.add_attachment', 'default_item' => ['title' => '', 'path' => ''], 'fields' => [
+                            ['name' => 'title', 'type' => 'text', 'label' => 'sLMS::workspace.attachment_title'],
+                            ['name' => 'path', 'type' => 'text', 'label' => 'sLMS::workspace.attachment_path'],
+                        ]],
+                    ['name' => 'details.image', 'type' => 'image', 'label' => 'sLMS::workspace.lecture_image'],
+                    ['name' => 'details.list_image', 'type' => 'image', 'label' => 'sLMS::workspace.list_image'],
+                ] : [
+                    ['name' => 'kind', 'type' => 'select', 'label' => 'sLMS::workspace.section_kind', 'options' => [
+                        ['value' => 'module', 'label' => 'sLMS::workspace.learning_module'],
+                        ['value' => 'introduction', 'label' => 'sLMS::workspace.introduction'],
+                    ]],
+                    ['name' => $body, 'type' => 'textarea', 'label' => $bodyLabel, 'rows' => 4],
+                ]),
                 ['name' => 'published', 'type' => 'checkbox', 'label' => 'sLMS::global.courses.published'],
             ],
         ],

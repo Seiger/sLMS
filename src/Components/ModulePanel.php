@@ -37,6 +37,9 @@ class ModulePanel extends Component
     #[Locked]
     public bool $assessment = false;
 
+    #[Locked]
+    public string $courseSection = 'program';
+
     /**
      * Keep the selected tab within the two sections offered by sLMS.
      *
@@ -55,19 +58,32 @@ class ModulePanel extends Component
     }
 
     /**
-     * Open the module list for a course selected in the course table.
+     * Open the workspace for a course selected in the catalogue.
      *
      * @since 0.1.0
      */
     #[On('slms-open-course')]
-    public function openCourse(int $id): void
+    public function openCourse(int $id, string $section = 'program'): void
     {
         ManagerAccess::authorize();
+        if ($this->courseId === $id) {
+            return;
+        }
         if ($this->activeTab !== 'courses' || $this->courseId !== null) {
             throw new NotFoundHttpException();
         }
 
         $this->courseId = (int) Course::query()->findOrFail($id)->getKey();
+        $this->courseSection = $section === 'settings' ? 'settings' : 'program';
+    }
+
+    #[On('slms-close-course')]
+    public function closeCourse(): void
+    {
+        ManagerAccess::authorize();
+        $this->courseId = $this->moduleId = null;
+        $this->assessment = false;
+        $this->courseSection = 'program';
     }
 
     /**

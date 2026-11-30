@@ -26,12 +26,13 @@ return [
     ],
     'columns' => [
         ['key' => 'id', 'type' => 'text', 'label' => 'ID', 'class' => 'evo-ui-table__number-column evo-ui-table__id-column', 'sortable' => true, 'default_direction' => 'desc'],
+        ['key' => 'cover', 'type' => 'image', 'label' => '', 'class' => 'evo-ui-table__image-column'],
         ['key' => 'title', 'type' => 'text', 'label' => 'sLMS::global.courses.title', 'class' => 'evo-ui-table__title-column', 'sortable' => true],
         ['key' => 'slug', 'type' => 'text', 'label' => 'sLMS::global.courses.slug', 'sortable' => true],
         ['key' => 'status', 'type' => 'badge', 'label' => 'sLMS::global.courses.status', 'sortable' => true],
     ],
     'list' => [
-        'media' => false,
+        'image' => 'cover',
         'title' => 'title',
         'subtitle' => 'slug',
         'meta' => ['id', 'status'],
@@ -61,46 +62,14 @@ return [
     ],
     'row_actions' => [
         [
-            'key' => 'modules',
-            'type' => 'wire',
-            'method' => 'openStructure',
-            'argument' => 'id',
-            'icon' => 'stack-2',
-            'label' => 'sLMS::global.overview.modules',
-        ],
-        [
             'key' => 'edit',
             'type' => 'wire',
             'method' => 'openEditModal',
             'argument' => 'id',
             'icon' => 'edit',
             'label' => 'evo::global.action_edit',
+            'tone' => 'primary',
         ],
     ],
-    'modal' => [
-        'enabled' => true,
-        'row_dblclick' => false,
-        'title_create' => 'sLMS::global.courses.create',
-        'title_edit' => 'sLMS::global.courses.edit',
-        'submit_label' => 'evo::global.action_save',
-        'icon' => 'book',
-        'fields' => [
-            ['name' => 'title', 'type' => 'text', 'label' => 'sLMS::global.courses.title', 'rules' => ['required']],
-            [
-                'name' => 'slug',
-                'type' => 'text',
-                'label' => 'sLMS::global.courses.slug',
-                'help' => 'sLMS::global.courses.slug_form_help',
-            ],
-            ['name' => 'description', 'type' => 'textarea', 'label' => 'sLMS::global.courses.description'],
-            [
-                'name' => 'resource_id',
-                'type' => 'number',
-                'label' => 'sLMS::global.courses.resource',
-                'help' => 'sLMS::global.courses.resource_help',
-                'min' => 1,
-            ],
-            ['name' => 'published', 'type' => 'checkbox', 'label' => 'sLMS::global.courses.published'],
-        ],
-    ],
+    'modal' => require __DIR__ . '/modal.php',
 ];

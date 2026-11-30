@@ -16,9 +16,9 @@ class Course extends Model
 {
     protected $table = 's_lms_courses';
 
-    protected $fillable = ['resource_id', 'slug', 'title', 'description', 'published'];
+    protected $fillable = ['resource_id', 'slug', 'title', 'description', 'published', 'details'];
 
-    protected $casts = ['resource_id' => 'integer', 'published' => 'boolean'];
+    protected $casts = ['resource_id' => 'integer', 'published' => 'boolean', 'details' => 'array'];
 
     /**
      * Get the linked CMS resource, when the course has a public page.
