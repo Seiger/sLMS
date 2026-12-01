@@ -58,6 +58,8 @@ Tabellen- und Listenansicht zeigen das Hauptbild aus den allgemeinen Kurseinstel
 
 ## Kompakte Kursstruktur
 
+Die Verschachtelung wird wie im nativen Evolution-Baum durch Einrückung ohne vertikale Linie dargestellt.
+
 Module und Tests zeigen Titel und Anzahl in einer Zeile. Die Lektionsdauer steht rechts; lange Lektionstitel werden umgebrochen. Ein gekürzter Modultitel ist vollständig im Tooltip verfügbar. Kursstruktur und Einstellungsmenü verwenden kompakte Abstände bei gleicher Schriftgröße.
 
 Der Baum hat keine separaten Sortierpfeile oder Ziehgriffe. Module werden am Ordnersymbol, Lektionen am Dokumentsymbol gezogen. Module bleiben im Kurs, Lektionen in ihrem Modul; der Test hat einen festen Platz. Das Kontextmenü öffnet sich per Rechtsklick, Symbolklick, Shift+F10 oder Kontextmenütaste. Module bieten Einstellungen, neue Lektion, Test (außer Einführungen) und Verschieben nach oben/unten. Lektionen bieten Bearbeiten und Verschieben, Tests nur Bearbeiten. Ohne Schreibrechte ist nur Öffnen verfügbar. Pfeiltasten, Home/End und Escape werden unterstützt; danach kehrt der Tastaturfokus zum Baum zurück.

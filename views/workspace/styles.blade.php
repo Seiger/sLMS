@@ -31,7 +31,7 @@
     .slms-workspace__node-draft { display: block; font-size: .75rem; line-height: 1.25; color: var(--evo-ui-muted); }
     .slms-workspace__fold { padding: calc(4 * var(--slms-unit)) 0; flex: 0 0 calc(22 * var(--slms-unit)); justify-content: center; }
     .slms-workspace__fold > svg { width: calc(16 * var(--slms-unit)); height: calc(16 * var(--slms-unit)); }
-    .slms-workspace__children { margin-left: calc(22 * var(--slms-unit)); padding-left: calc(4 * var(--slms-unit)); border-left: 1px solid var(--evo-ui-border); }
+    .slms-workspace__children { margin-inline-start: 1.5em; padding-inline-start: calc(22 * var(--slms-unit)); }
     .slms-workspace__node-icon { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 calc(24 * var(--slms-unit)); width: calc(24 * var(--slms-unit)); height: calc(28 * var(--slms-unit)); padding: 0; border: 0; border-radius: 4px; color: inherit; background: transparent; cursor: pointer; }
     .slms-workspace__node-icon[draggable="true"] { cursor: grab; touch-action: none; user-select: none; }
     .slms-workspace__node-icon[draggable="true"]:active { cursor: grabbing; }

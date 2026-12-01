@@ -58,6 +58,8 @@ Les vues tableau et liste affichent l’image principale définie dans les param
 
 ## Structure compacte du cours
 
+L’imbrication est indiquée par un retrait sans ligne verticale, comme dans l’arborescence native d’Evolution.
+
 Les modules et tests affichent le titre et le compteur sur une seule ligne. La durée des leçons apparaît à droite ; les titres longs passent à la ligne. Le titre complet d’un module tronqué est disponible dans l’infobulle. La structure et le menu des paramètres utilisent des espacements compacts sans modifier la taille du texte.
 
 L’arborescence ne comporte plus de flèches ni de poignée de tri séparées. Glissez les modules par leur icône de dossier et les leçons par leur icône de document. Les modules restent dans leur cours, les leçons dans leur module ; le test conserve sa place. Le menu contextuel s’ouvre par clic droit, clic sur l’icône, Shift+F10 ou touche de menu contextuel. Pour un module : paramètres, ajout de leçon, test (sauf introduction) et déplacement haut/bas. Pour une leçon : modification et déplacement. Pour un test : modification. En lecture seule, seule l’ouverture est disponible. Les flèches, Home/End et Escape sont pris en charge ; le focus revient à l’arborescence.
