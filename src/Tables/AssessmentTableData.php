@@ -132,7 +132,7 @@ class AssessmentTableData implements ModuleTableProvider
     }
 
     /**
-     * Save the prompt and the entire answer list in one transaction.
+     * Save the prompt and answers atomically only while the module's test is enabled.
      *
      * @param array<string, mixed> $data
      * @since 0.1.0
@@ -149,8 +149,8 @@ class AssessmentTableData implements ModuleTableProvider
 
         return $modules->getModel()->getConnection()->transaction(function () use ($modules, $id, $validated): int {
             $module = (clone $modules)->lockForUpdate()->findOrFail($this->context['module']);
-            if ($module->kind === 'introduction') {
-                throw new HttpException(422, __('sLMS::workspace.introduction_has_test'));
+            if (!$module->assessment_enabled) {
+                throw new HttpException(422, __('sLMS::workspace.assessment_disabled'));
             }
             $question = $id === null ? null : $this->questions()->findOrFail($id);
             if ($question && $question->revision !== (int) $validated['revision']) {
@@ -201,7 +201,8 @@ class AssessmentTableData implements ModuleTableProvider
         ManagerAccess::authorize();
 
         return AssessmentQuestion::query()->whereHas('assessment', fn (Builder $query) => $query
-            ->where('module_id', $this->context['module']));
+            ->where('module_id', $this->context['module'])
+            ->whereHas('module', fn (Builder $module) => $module->where('assessment_enabled', true)));
     }
 
     /**

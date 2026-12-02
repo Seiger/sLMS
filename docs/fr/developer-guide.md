@@ -25,9 +25,9 @@ Avec une carte de classes Composer autoritaire, exécutez `composer dump-autoloa
 
 ## Médias structurés (0.2.0)
 
-La migration unique `2026_11_22_000004_create_s_lms_schema.php` définit le schéma et met à jour les installations existantes. Exécutez les migrations du paquet après Composer. Le nouveau nom permet la mise à jour des installations ayant déjà appliqué la précédente.
+La migration unique `2026_12_01_000006_create_s_lms_schema.php` définit le schéma et met à jour les installations existantes. Exécutez les migrations du paquet après Composer. Le nouveau nom permet la mise à jour des installations ayant déjà appliqué la précédente.
 
-`Module.kind` vaut `module` ou `introduction` (sans nouvelles questions). `Lesson.video_url` est une URL HTTP(S) facultative ; `duration_seconds` contient des secondes entières ; `attachments` est une liste JSON `{title, path}` ; `details` contient notamment `image` et `list_image`. Le formulaire affiche `min:ss` ; `content` reste la description HTML.
+`Module.assessment_enabled` est un booléen valant false par défaut. La mise à jour active les modules avec un test enregistré, laisse les autres désactivés puis supprime `kind`. Une nouvelle exécution conserve le réglage enregistré. Désactiver ne supprime aucune donnée de test. L’éditeur de questions, CourseWorkspace et AssessmentAccess contrôlent ce réglage pour toutes les actions des apprenants. `Lesson.video_url` est une URL HTTP(S) facultative ; `duration_seconds` contient des secondes entières ; `attachments` est une liste JSON `{title, path}` ; `details` contient notamment `image` et `list_image`. Le formulaire affiche `min:ss` ; `content` reste la description HTML.
 
 `LessonMediaUpgrade` extrait les blocs médias isolés et non ambigus. Les contenus mixtes restent intacts. `details.legacy_content` conserve les octets HTML initiaux ; `legacy_content_sha256` conserve leur empreinte ; `media_version = 1` évite une seconde conversion. Les champs structurés existants sont prioritaires. Verrouillage par ligne, sans changement des ID, ordre, horodatages, questions ou tentatives. Un retour de migration sur une ancienne structure conserve tables et sauvegardes. Traitez le HTML sauvegardé correctement avant affichage.
 
@@ -42,7 +42,7 @@ php artisan migrate --path=vendor/seiger/slms/database/migrations
 
 ## Dimensions des grands espaces de travail
 
-La structure du cours, les espacements, les icônes et la largeur maximale du formulaire utilisent le jeton partagé Evo UI. En Full HD, la structure reste large de 320 px ; dans un grand espace, elle atteint environ 427 px. En 4K avec mise à l’échelle système/navigateur, la largeur effective de l’iframe détermine les dimensions. La navigation étroite et la protection des modifications non enregistrées restent identiques.
+La structure du cours, les espacements, les icônes et les limites de largeur des autres formulaires utilisent le jeton partagé Evo UI. En Full HD, la structure reste large de 320 px ; dans un grand espace, elle atteint environ 427 px. En 4K avec mise à l’échelle système/navigateur, la largeur effective de l’iframe détermine les dimensions. La navigation étroite et la protection des modifications non enregistrées restent identiques.
 
 `--evo-ui-desktop-unit` est un jeton de longueur partagé, de 1 px à 1.333333 px. Avec `calc(320 * var(--evo-ui-desktop-unit, 1px))`, une barre latérale passe de 320 à environ 427 px. Gardez les seuils des media queries en pixels CSS ; ce jeton ne doit pas y être utilisé. N’ajoutez pas de zoom/transform supplémentaire dans le module.
 
@@ -57,3 +57,33 @@ L’image provient de `details.general.image` et est transmise via `cover.src` e
 ## Structure compacte du cours
 
 Les icônes utilisent le mécanisme standard `data-evo-dnd-handle` d’Evo UI sans `reorder-rail`. Le menu local se trouve dans `views/workspace/outline-menu.blade.php`. La navigation utilise `go()` et sa protection des modifications non enregistrées ; le tri utilise `sortOutline()` et `moveOutline()`. Le menu reste dans la fenêtre et se ferme lors d’un clic extérieur, d’un défilement ou d’un redimensionnement. Le serveur vérifie les droits, le cours et le module parent. Vérifications : `node tests/outline-menu.js` et `php tests/structured-media.php`.
+
+## Modifications non enregistrées et largeur des leçons
+
+Ouvrir une leçon sans la modifier ne demande aucune confirmation de navigation. En cas de modification, une ligne compacte au-dessus de l’éditeur droit propose d’enregistrer, d’abandonner ou de rester. Le formulaire de leçon occupe toute la zone droite en Full HD et en 4K ; la structure du cours reste à gauche.
+
+L’adaptateur conserve le texte original et la sérialisation HTML initiale de chaque instance TinyMCE. Le formatage automatique à l’ouverture n’est pas une modification. Les événements `input`, `change`, `Undo`, `Redo` et `SetContent` synchronisent le contenu ; la remise à zéro de `isDirty()` par TinyMCE `save()` ne rétablit jamais l’ancien texte. Les champs ordinaires se synchronisent à la saisie sans attendre blur. Vérifications : `node tests/editor-dirty.js` et `php tests/structured-media.php`, sans base de données du projet.
+
+La zone droite commence par le titre ou le formulaire de l’élément sélectionné. Elle ne comporte pas de ligne de fil d’Ariane au-dessus ; utilisez la structure du cours pour naviguer entre les modules, les leçons et les tests.
+
+## Modification dans la liste et formateurs
+
+`Module::trainers()` renvoie les profils `ModuleTrainer` ordonnés. `TrainersTableData` vérifie les droits, le module parent, les champs et les chemins d’image. Les profils appartiennent à un module ; aucun catalogue global ni lien avec les utilisateurs du gestionnaire n’est créé.
+
+`lesson-inline` utilise le fournisseur existant avec `modalData` complet et une liste réduite de champs. Une seule forme active est rendue. `enable-test`, `disable-test` et `remove-trainer` passent par la protection des modifications et la vérification du cours. Seul le module sélectionné charge les métadonnées des leçons, les pièces jointes et les formateurs.
+
+La migration unique `2026_12_01_000006_create_s_lms_schema.php` ajoute les formateurs aux installations existantes. Exécutez les migrations après le déploiement ; avec une carte de classes autoritaire, lancez d’abord `composer dump-autoload --classmap-authoritative` dans `core`. L’ajout des formateurs reste indisponible avant la migration. Aucune donnée de projet n’est importée.
+
+`php tests/structured-media.php` inclut `tests/module-workspace.php` et vérifie CRUD, isolation des cours, modifications rapides, conservation des médias et tentatives, droits et rendu Blade réel avec SQLite temporaire. JS : `node tests/outline-menu.js` et `node tests/editor-dirty.js`.
+
+La disposition `module-overview` ne limite pas la largeur : `width: 100%; max-width: none`. Les métadonnées multimédias figurent dans la colonne du titre. L’état de publication utilise les attributs localisés `aria-label` et `title`. Les boutons du titre et de modification partagent la transition protégée `go()`. L’éditeur rapide occupe la largeur de la ligne.
+
+Le titre développé est enregistré dans `Lesson.details.longtitle`, sans modification du schéma. Une chaîne vide permet de le supprimer ; si un ancien client omet le champ, sa valeur est conservée. Les autres métadonnées sont préservées. Les tests figurent dans `tests/module-workspace.php`.
+
+L’état réactif actualise `window.documentDirty` et la classe `changed` du seul onglet associé à son iframe `evo-tab-page-*`, même sans écouteur `evo:saved`. Après `slms-workspace-saved`, l’adaptateur attend les mises à jour du DOM et efface les anciens marqueurs uniquement sans modification plus récente ni autre formulaire modifié dans l’iframe. `evo:saved` reste émis pour compatibilité. La protection native de fermeture n’est ajoutée que si elle manque ; l’observateur et cette protection sont retirés à la fermeture de l’espace de travail.
+
+## Choix de l’éditeur de leçon
+
+`Lesson.details.content_editor` enregistre le nom de l’éditeur avec la leçon, sans nouvelle migration. `CourseWorkspace` vérifie les éditeurs disponibles via Evo UI : choix enregistré, puis éditeur système actuel, puis premier éditeur disponible ou `none`. Le sélecteur affiche le choix effectif. L’enregistrement remplace un nom devenu indisponible ; les anciens clients omettant ce champ conservent sa valeur enregistrée.
+
+Le champ `content` utilise la vue personnalisée prise en charge `workspace.rich-editor`. Avant `selectModalEditor()`, l’adaptateur synchronise le texte ; le serveur vérifie le droit d’écriture, le cours et le champ actif. Une révision de la clé du formulaire et `id_suffix` imposent le remplacement du bloc hors de `wire:ignore`. L’ancienne instance TinyMCE ou dTuiEditor est supprimée, puis la nouvelle reçoit le texte actuel. Le choix reste non enregistré jusqu’à l’enregistrement réussi de la leçon. L’adaptateur lit le contenu et les événements des deux éditeurs et conserve la racine pour les rappels asynchrones après remplacement du formulaire. Vérifications : `tests/editor-selection.php` via `php tests/structured-media.php`, et `node tests/editor-dirty.js`.

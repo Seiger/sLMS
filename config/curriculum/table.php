@@ -1,6 +1,7 @@
 <?php
 
 use Seiger\sLMS\Tables\CurriculumTableData;
+use Seiger\sLMS\Tables\TrainersTableData;
 
 $table = static function (string $kind, string $body, string $bodyLabel, string $icon, array $navigation = []): array {
     $create = 'sLMS::global.curriculum.create_' . $kind;
@@ -44,12 +45,15 @@ $table = static function (string $kind, string $body, string $bodyLabel, string 
             'submit_label' => 'evo::global.action_save',
             'icon' => $icon,
             'fields' => [
-                ['name' => 'title', 'type' => 'text', 'label' => 'sLMS::global.courses.title', 'rules' => ['required']],
+                ['name' => 'title', 'type' => 'text', 'label' => $kind === 'lesson' ? 'sLMS::workspace.heading' : 'sLMS::global.courses.title', 'rules' => ['required']],
+                ...($kind === 'lesson' ? [
+                    ['name' => 'details.longtitle', 'type' => 'text', 'label' => 'sLMS::workspace.extended_heading'],
+                ] : []),
                 ['name' => 'slug', 'type' => 'alias', 'source' => ['title'], 'label' => 'sLMS::global.courses.slug', 'help' => 'sLMS::global.curriculum.slug_help'],
                 ...($kind === 'lesson' ? [
                     ['name' => 'video_url', 'type' => 'url', 'label' => 'sLMS::workspace.video_url'],
                     ['name' => 'duration', 'type' => 'text', 'label' => 'sLMS::workspace.duration', 'placeholder' => '22:00', 'help' => 'sLMS::workspace.duration_help'],
-                    ['name' => 'content', 'type' => 'editor', 'label' => 'sLMS::workspace.lecture_content', 'height' => '260px'],
+                    ['name' => 'content', 'type' => 'editor', 'label' => 'sLMS::workspace.lecture_content', 'height' => '260px', 'view' => 'sLMS::workspace.rich-editor'],
                     ['name' => 'attachments', 'type' => 'repeater', 'label' => 'sLMS::workspace.attachments', 'view' => 'sLMS::workspace.attachments',
                         'add_label' => 'sLMS::workspace.add_attachment', 'default_item' => ['title' => '', 'path' => ''], 'fields' => [
                             ['name' => 'title', 'type' => 'text', 'label' => 'sLMS::workspace.attachment_title'],
@@ -58,10 +62,7 @@ $table = static function (string $kind, string $body, string $bodyLabel, string 
                     ['name' => 'details.image', 'type' => 'image', 'label' => 'sLMS::workspace.lecture_image'],
                     ['name' => 'details.list_image', 'type' => 'image', 'label' => 'sLMS::workspace.list_image'],
                 ] : [
-                    ['name' => 'kind', 'type' => 'select', 'label' => 'sLMS::workspace.section_kind', 'options' => [
-                        ['value' => 'module', 'label' => 'sLMS::workspace.learning_module'],
-                        ['value' => 'introduction', 'label' => 'sLMS::workspace.introduction'],
-                    ]],
+                    ['name' => 'assessment_enabled', 'type' => 'checkbox', 'label' => 'sLMS::workspace.assessment_enabled'],
                     ['name' => $body, 'type' => 'textarea', 'label' => $bodyLabel, 'rows' => 4],
                 ]),
                 ['name' => 'published', 'type' => 'checkbox', 'label' => 'sLMS::global.courses.published'],
@@ -71,6 +72,19 @@ $table = static function (string $kind, string $body, string $bodyLabel, string 
 };
 
 return [
+    'trainers' => ['table' => [
+        'key' => 'slms.trainers', 'provider' => TrainersTableData::class,
+        'modal' => [
+            'enabled' => true,
+            'title_create' => 'sLMS::workspace.add_trainer', 'title_edit' => 'sLMS::workspace.edit_trainer',
+            'fields' => [
+                ['name' => 'name', 'type' => 'text', 'label' => 'sLMS::workspace.trainer_name', 'rules' => ['required']],
+                ['name' => 'role', 'type' => 'text', 'label' => 'sLMS::workspace.trainer_role'],
+                ['name' => 'image', 'type' => 'image', 'label' => 'sLMS::workspace.trainer_image'],
+                ['name' => 'description', 'type' => 'textarea', 'label' => 'sLMS::workspace.trainer_description', 'rows' => 4],
+            ],
+        ],
+    ]],
     'modules' => ['table' => $table('module', 'description', 'sLMS::global.courses.description', 'stack-2', [
         [
             'key' => 'lessons',

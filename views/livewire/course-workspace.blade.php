@@ -1,10 +1,12 @@
 <div
     class="slms-workspace"
     data-evo-form-dirty="false"
+    data-slms-unsaved-message="@lang('sLMS::workspace.unsaved')"
     x-data="{
         navigationOpen: false,
         outlineMenu: null,
         outlineMenuTrigger: null,
+        workspaceElement: null,
         openOutlineMenu(event) {
             const node = event.currentTarget.closest('[data-slms-outline-node]');
             if (!node) return;
@@ -15,7 +17,7 @@
                 title: node.querySelector('.slms-workspace__node-title').textContent,
                 first: node.dataset.slmsOutlineFirst === 'true',
                 last: node.dataset.slmsOutlineLast === 'true',
-                introduction: node.dataset.slmsOutlineIntroduction === 'true'
+                assessmentEnabled: node.dataset.slmsOutlineAssessmentEnabled === 'true'
             };
             const pointer = event.type === 'contextmenu' && (event.clientX || event.clientY);
             const anchor = node.getBoundingClientRect();
@@ -67,19 +69,150 @@
         },
         modalData: $wire.entangle('modalData'),
         cleanData: $wire.entangle('cleanData'),
-        dirty() { return JSON.stringify(this.modalData) !== JSON.stringify(this.cleanData); },
-        async syncEditorValues() {
-            const form = this.$el.closest('.slms-workspace').querySelector('form[data-evo-form]');
-            if (!form) return;
-            await EvoUI.syncRichEditors(form, $wire);
-            for (const field of form.querySelectorAll('[data-evo-rich-editor-model]')) {
-                const model = field.getAttribute('data-evo-rich-editor-model');
-                const path = model.replace(/^modalData\./, '').split('.');
-                const value = path.reduce((data, key) => data?.[key], this.modalData);
-                if (typeof value === 'string' && value !== '' && /^(?:\s|&nbsp;|<p>|<\/p>|<br\s*\/?>)*$/i.test(value)) {
-                    await $wire.set(model, '', false);
+        init() {
+            const workspace = this.$el.closest('.slms-workspace');
+            this.workspaceElement = workspace;
+            const refresh = () => {
+                if (workspace.slmsEditorRefresh) return;
+                workspace.slmsEditorRefresh = window.requestAnimationFrame(() => {
+                    workspace.slmsEditorRefresh = null;
+                    this.bindEditorEvents();
+                });
+            };
+            workspace.slmsEditorObserver = new MutationObserver(refresh);
+            workspace.slmsEditorObserver.observe(workspace, { childList: true, subtree: true });
+            refresh();
+        },
+        destroy() {
+            const workspace = this.workspaceElement || this.$el.closest('.slms-workspace');
+            workspace.slmsEditorObserver?.disconnect();
+            if (workspace.slmsEditorRefresh) window.cancelAnimationFrame(workspace.slmsEditorRefresh);
+            workspace.slmsBoundEditors?.forEach(({ editor, events, handler }) => editor.off(events, handler));
+            this.syncManagerDirty(false, true);
+            if (window.checkDirt === workspace.slmsCheckDirt) delete window.checkDirt;
+        },
+        bindEditorEvents() {
+            const workspace = this.workspaceElement || this.$el.closest('.slms-workspace');
+            workspace.slmsBoundEditors ||= new Map();
+            const fieldIds = new Set([...workspace.querySelectorAll('[data-evo-rich-editor][id]')].map(field => field.id));
+            workspace.slmsBoundEditors.forEach(({ editor, events, handler }, id) => {
+                if (!fieldIds.has(id)) { editor.off(events, handler); workspace.slmsBoundEditors.delete(id); }
+            });
+            workspace.querySelectorAll('[data-evo-rich-editor][id]').forEach(field => {
+                const tiny = window.tinymce?.get?.(field.id);
+                const editor = tiny || window.dTuiEditorInstances?.[field.dataset?.dtuiEditorId];
+                if (!editor || workspace.slmsBoundEditors.get(field.id)?.editor === editor) return;
+                const previous = workspace.slmsBoundEditors.get(field.id);
+                previous?.editor.off(previous.events, previous.handler);
+                const events = tiny ? 'input change Undo Redo SetContent init' : 'change';
+                const handler = () => {
+                    if (editor.initialized === false) return;
+                    this.$nextTick(async () => {
+                        await this.syncEditorValues();
+                        this.syncManagerDirty(this.dirty());
+                    });
+                };
+                workspace.slmsBoundEditors.set(field.id, { editor, events, handler });
+                editor.on(events, handler);
+            });
+            this.editorValues();
+            this.syncManagerDirty(this.dirty());
+        },
+        editorValues() {
+            const form = (this.workspaceElement || this.$el.closest('.slms-workspace')).querySelector('form[data-evo-form]');
+            if (!form) return [];
+            return [...form.querySelectorAll('[data-evo-rich-editor][data-evo-rich-editor-model]')].flatMap(field => {
+                const model = field.getAttribute('data-evo-rich-editor-model') || '';
+                if (!model.startsWith('modalData.')) return [];
+                const path = model.slice(10).split('.');
+                const current = path.reduce((data, key) => data?.[key], this.modalData);
+                const tiny = field.id ? window.tinymce?.get?.(field.id) : null;
+                const candidate = tiny || window.dTuiEditorInstances?.[field.dataset?.dtuiEditorId];
+                const editor = candidate?.initialized === false ? null : candidate;
+                const html = editor ? (tiny ? (editor.getContent() || '') : window.dTuiEditor.getValue(field)) : null;
+                if (!field.slmsEditorSource || field.slmsEditorSource.editor !== editor) {
+                    field.slmsEditorSource = { editor, value: current ?? field.defaultValue ?? '',
+                        html: editor && (typeof editor.isDirty !== 'function' || !editor.isDirty()) ? html : null };
                 }
+                let value = field.value || '';
+                if (editor && html !== null) {
+                    // TinyMCE.save() resets isDirty before the server has saved anything.
+                    // Only the original serialization maps back to the untouched raw payload.
+                    value = html === field.slmsEditorSource.html ? field.slmsEditorSource.value : html;
+                } else if (value === field.defaultValue) {
+                    // Preserve the original payload, including textarea line endings.
+                    value = field.slmsEditorSource.value;
+                }
+                if (/^(?:\s|\u0026nbsp;|<p>|<\/p>|<br\s*\/?>)*$/i.test(value)) value = '';
+                return [{ model, path, current, value }];
+            });
+        },
+        dirty() {
+            return JSON.stringify(this.modalData) !== JSON.stringify(this.cleanData)
+                || this.editorValues().some(({ path, value }) => value !== path.reduce((data, key) => data?.[key], this.cleanData));
+        },
+        syncManagerDirty(isDirty, notifySaved = false) {
+            const workspace = this.workspaceElement || this.$el.closest('.slms-workspace');
+            const otherDirty = [...document.querySelectorAll('[data-evo-form-dirty=true]:not([data-evo-form-saved=true])')]
+                .some(surface => !workspace.contains(surface));
+            const next = isDirty || otherDirty;
+            const previous = window.documentDirty === true;
+            window.documentDirty = next;
+            if (typeof window.checkDirt !== 'function') {
+                workspace.slmsCheckDirt = event => {
+                    if (!window.documentDirty) return;
+                    let message = workspace.getAttribute('data-slms-unsaved-message');
+                    try { message = window.parent?.evo?.lang?.warning_not_saved || message; } catch (_) {}
+                    if (event) event.returnValue = message;
+                    return message;
+                };
+                window.checkDirt = workspace.slmsCheckDirt;
             }
+            // Address this iframe's tab, including manager versions without saved-event support.
+            try {
+                const page = window.frameElement?.closest('.evo-tab-page');
+                if (page?.id.startsWith('evo-tab-page-')) {
+                    const tab = page.ownerDocument.getElementById(page.id.replace('evo-tab-page-', 'evo-tab-'));
+                    tab?.classList.toggle('changed', next);
+                }
+            } catch (_) {}
+            if (!next && (previous || notifySaved)) {
+                document.dispatchEvent(new CustomEvent('evo:saved', { detail: { source: 'slms-workspace' } }));
+            }
+        },
+        afterWorkspaceSaved() {
+            this.$nextTick(() => {
+                // Livewire has now applied the saved payload; retain any newer edits.
+                if (this.dirty()) return;
+                const workspace = this.workspaceElement || this.$el.closest('.slms-workspace');
+                workspace.setAttribute('data-evo-form-dirty', 'false');
+                workspace.setAttribute('data-evo-form-saved', 'true');
+                workspace.querySelectorAll('form[data-evo-form][data-evo-form-dirty]').forEach(form => {
+                    form.setAttribute('data-evo-form-dirty', 'false');
+                });
+                this.syncManagerDirty(false, true);
+            });
+        },
+        async syncFormValues(event) {
+            const field = event.target;
+            const binding = field.getAttributeNames?.().find(name => name === 'wire:model' || name.startsWith('wire:model.'));
+            const model = binding ? field.getAttribute(binding) : '';
+            if (model.startsWith('modalData.') && field.type !== 'file' && !(field.type === 'radio' && !field.checked)) {
+                const value = field.type === 'checkbox' ? field.checked
+                    : field.multiple ? [...field.selectedOptions].map(option => option.value) : field.value;
+                await $wire.set(model, value, false);
+            }
+            await this.syncEditorValues();
+            this.syncManagerDirty(this.dirty());
+        },
+        async syncEditorValues() {
+            for (const { model, current, value } of this.editorValues()) {
+                if (current !== value) await $wire.set(model, value, false);
+            }
+        },
+        async switchWorkspaceEditor(fieldId, editor) {
+            await this.syncEditorValues();
+            await $wire.selectModalEditor(fieldId, editor);
         },
         async go(selection, id = 0) {
             this.closeOutlineMenu();
@@ -94,6 +227,9 @@
         }
     }"
     x-bind:data-evo-form-dirty="dirty() ? 'true' : 'false'"
+    x-bind:data-evo-form-saved="dirty() ? 'false' : 'true'"
+    x-effect="syncManagerDirty(dirty())"
+    x-on:slms-workspace-saved="afterWorkspaceSaved()"
     x-on:beforeunload.window="if (dirty()) { $event.preventDefault(); $event.returnValue = ''; }"
     x-on:pointerdown.window="if (outlineMenu && !$refs.outlineMenu.contains($event.target)) closeOutlineMenu()"
     x-on:resize.window="closeOutlineMenu(true)"
@@ -105,7 +241,7 @@
             <x-evo::button icon="chevron-left" :label="__('sLMS::global.curriculum.back_to_courses')" icon-only x-on:click="go('back')" />
             <h2>{{ $course->title }}</h2>
         </div>
-        <span class="slms-workspace__summary">{{ $modules->sum(fn ($item) => $item->lessons->count()) }} @lang('sLMS::workspace.lectures') · {{ $modules->filter(fn ($item) => $item->assessment)->count() }} @lang('sLMS::workspace.tests') · {{ __('sLMS::global.courses.' . ($course->published ? 'published' : 'draft')) }}</span>
+        <span class="slms-workspace__summary">@choice('sLMS::workspace.lecture_count', $modules->sum(fn ($item) => $item->lessons->count())) · @choice('sLMS::workspace.test_count', $modules->where('assessment_enabled', true)->count()) · {{ __('sLMS::global.courses.' . ($course->published ? 'published' : 'draft')) }}</span>
     </header>
     <nav class="evo-ui-form-tabs slms-workspace__tabs" aria-label="{{ $course->title }}">
         <button type="button" @class(['evo-ui-form-tab', 'is-active' => $selection !== 'settings']) @if($selection !== 'settings') aria-current="page" @endif x-on:click="go(@js($moduleId ? 'module' : 'empty'), {{ $moduleId ?? 0 }})">
@@ -117,19 +253,7 @@
     </nav>
     <button type="button" class="evo-ui-btn slms-workspace__navigation-toggle" x-on:click="navigationOpen = !navigationOpen" x-bind:aria-expanded="navigationOpen"><x-evo::icon name="list" /> @lang('sLMS::workspace.navigation')</button>
 
-    @if($pendingNavigation)
-        <div class="evo-ui-alert evo-ui-alert--warning slms-workspace__notice" role="alert">
-            <div>
-                <strong>@lang('evo::global.unsaved_changes_title')</strong>
-                <p>@lang('evo::global.unsaved_changes_message')</p>
-                <div class="slms-workspace__actions">
-                    <x-evo::button tone="primary" variant="filled" :label="__('evo::global.action_save')" wire:click="resolveNavigation('save')" wire:loading.attr="disabled" />
-                    <x-evo::button :label="__('evo::global.action_discard')" wire:click="resolveNavigation('discard')" />
-                    <x-evo::button :label="__('evo::global.action_cancel')" wire:click="resolveNavigation('stay')" />
-                </div>
-            </div>
-        </div>
-    @endif
+
 
     <div @class(['slms-workspace__layout', 'slms-workspace__layout--settings' => $selection === 'settings'])>
         @if($selection === 'settings')
@@ -167,7 +291,7 @@
                             <div @class(['slms-workspace__node', 'is-active' => in_array($selection, ['module', 'module-details'], true) && $moduleId === $outlineModule->id])
                                 data-slms-outline-node data-slms-outline-kind="module" data-slms-outline-id="{{ $outlineModule->id }}"
                                 data-slms-outline-first="{{ $loop->first ? 'true' : 'false' }}" data-slms-outline-last="{{ $loop->last ? 'true' : 'false' }}"
-                                data-slms-outline-introduction="{{ $outlineModule->kind === 'introduction' ? 'true' : 'false' }}"
+                                data-slms-outline-assessment-enabled="{{ $outlineModule->assessment_enabled ? 'true' : 'false' }}"
                                 x-on:contextmenu.prevent.stop="openOutlineMenu($event)"
                                 x-on:keydown.shift.f10.prevent.stop="openOutlineMenu($event)"
                                 x-on:keydown.context-menu.prevent.stop="openOutlineMenu($event)"
@@ -186,8 +310,7 @@
                                 <button type="button" class="slms-workspace__link" title="{{ $outlineModule->title }}" @if(in_array($selection, ['module', 'module-details'], true) && $moduleId === $outlineModule->id) aria-current="page" @endif x-on:click="go('module', {{ $outlineModule->id }})">
                                     <span class="slms-workspace__node-text">
                                         <span class="slms-workspace__node-title">{{ $outlineModule->title }}</span>
-                                        @if($outlineModule->kind === 'introduction')<small class="slms-workspace__node-meta">@lang('sLMS::workspace.introduction')</small>@endif
-                                        <small class="slms-workspace__node-count" title="{{ $outlineModule->lessons->count() }} @lang('sLMS::workspace.lectures')" aria-label="{{ $outlineModule->lessons->count() }} @lang('sLMS::workspace.lectures')">{{ $outlineModule->lessons->count() }}</small>
+                                        <small class="slms-workspace__node-count" title="@choice('sLMS::workspace.lecture_count', $outlineModule->lessons->count())" aria-label="@choice('sLMS::workspace.lecture_count', $outlineModule->lessons->count())">{{ $outlineModule->lessons->count() }}</small>
                                     </span>
                                 </button>
                             </div>
@@ -195,7 +318,7 @@
                                 <div data-evo-dnd-list data-evo-dnd-group-uid="module:{{ $outlineModule->id }}">
                                     @foreach($outlineModule->lessons as $lesson)
                                         <div
-                                            @class(['slms-workspace__node', 'is-active' => $selection === 'lesson' && $modalRecordId === $lesson->id])
+                                            @class(['slms-workspace__node', 'is-active' => in_array($selection, ['lesson', 'lesson-inline'], true) && $modalRecordId === $lesson->id])
                                             wire:key="outline-lesson-{{ $lesson->id }}"
                                             data-slms-outline-node data-slms-outline-kind="lesson" data-slms-outline-id="{{ $lesson->id }}"
                                             data-slms-outline-first="{{ $loop->first ? 'true' : 'false' }}" data-slms-outline-last="{{ $loop->last ? 'true' : 'false' }}"
@@ -214,7 +337,7 @@
                                             >
                                                 <x-evo::icon name="file-text" />
                                             </button>
-                                            <button type="button" class="slms-workspace__link" title="{{ $lesson->title }}" @if($selection === 'lesson' && $modalRecordId === $lesson->id) aria-current="page" @endif x-on:click="go('lesson', {{ $lesson->id }})">
+                                            <button type="button" class="slms-workspace__link" title="{{ $lesson->title }}" @if(in_array($selection, ['lesson', 'lesson-inline'], true) && $modalRecordId === $lesson->id) aria-current="page" @endif x-on:click="go('lesson', {{ $lesson->id }})">
                                                 <span class="slms-workspace__node-text">
                                                     <span class="slms-workspace__node-title">{{ $lesson->title }}@if(!$lesson->published)<small class="slms-workspace__node-draft">@lang('sLMS::global.courses.draft')</small>@endif</span>
                                                     @if($lesson->duration_seconds)<small class="slms-workspace__node-meta">{{ \Seiger\sLMS\Support\LessonMedia::duration($lesson->duration_seconds) }}</small>@endif
@@ -223,7 +346,7 @@
                                         </div>
                                     @endforeach
                                 </div>
-                                @if($outlineModule->kind !== 'introduction')
+                                @if($outlineModule->assessment_enabled)
                                 <div @class(['slms-workspace__node', 'is-active' => in_array($selection, ['assessment', 'assessment-list', 'question', 'new-question'], true) && $moduleId === $outlineModule->id])
                                     data-slms-outline-node data-slms-outline-kind="test" data-slms-outline-id="{{ $outlineModule->id }}"
                                     x-on:contextmenu.prevent.stop="openOutlineMenu($event)"
@@ -235,7 +358,7 @@
                                         x-on:click.stop="openOutlineMenu($event)"
                                     ><x-evo::icon name="clipboard-check" /></button>
                                     <button type="button" class="slms-workspace__link" @if(in_array($selection, ['assessment', 'assessment-list', 'question', 'new-question'], true) && $moduleId === $outlineModule->id) aria-current="page" @endif x-on:click="go('assessment', {{ $outlineModule->id }})">
-                                        <span class="slms-workspace__node-text"><span class="slms-workspace__node-title">@lang('sLMS::global.assessment.title')</span><small class="slms-workspace__node-count" title="{{ $outlineModule->assessment?->questions_count ?? 0 }} @lang('sLMS::workspace.questions')" aria-label="{{ $outlineModule->assessment?->questions_count ?? 0 }} @lang('sLMS::workspace.questions')">{{ $outlineModule->assessment?->questions_count ?? 0 }}</small></span>
+                                        <span class="slms-workspace__node-text"><span class="slms-workspace__node-title">@lang('sLMS::global.assessment.title')</span><small class="slms-workspace__node-count" title="@choice('sLMS::workspace.question_count', $outlineModule->assessment?->questions_count ?? 0)" aria-label="@choice('sLMS::workspace.question_count', $outlineModule->assessment?->questions_count ?? 0)">{{ $outlineModule->assessment?->questions_count ?? 0 }}</small></span>
                                     </button>
                                 </div>
                                 @endif
@@ -247,8 +370,15 @@
         @endif
 
         <section class="slms-workspace__editor" aria-label="@lang('sLMS::workspace.editor')">
-            @if($module)
-                <div class="slms-workspace__breadcrumb"><button type="button" class="evo-ui-table-link" x-on:click="go('module', {{ $moduleId }})">{{ $module->title }}</button><span>/</span><span>{{ __('sLMS::workspace.' . (in_array($selection, ['question', 'new-question', 'assessment', 'assessment-list'], true) ? 'module_test' : 'materials')) }}</span></div>
+            @if($pendingNavigation)
+                <div class="evo-ui-alert evo-ui-alert--warning slms-workspace__notice" role="alert">
+                    <strong>@lang('evo::global.unsaved_changes_title')</strong>
+                    <div class="slms-workspace__actions">
+                        <x-evo::button tone="primary" variant="filled" :label="__('evo::global.action_save')" x-on:click="syncEditorValues().then(() => $wire.resolveNavigation('save'))" wire:loading.attr="disabled" />
+                        <x-evo::button :label="__('evo::global.action_discard')" wire:click="resolveNavigation('discard')" />
+                        <x-evo::button :label="__('evo::global.action_cancel')" wire:click="resolveNavigation('stay')" />
+                    </div>
+                </div>
             @endif
             @if($selection === 'empty')
                 <div class="slms-workspace__empty">
@@ -294,7 +424,7 @@
                         <x-evo::button icon="chevron-right" :label="__('evo::global.next')" wire:click="nextPage" :disabled="$page * $perPage >= $questionCount" />
                     </div>
                 @endif
-            @elseif($modalOpen)
+            @elseif($modalOpen && !$moduleOverview)
                 @if($selection === 'settings')
                     <div class="slms-workspace__editor-header">
                         <h3>{{ __('sLMS::workspace.section_' . $settingsSection) }}</h3>
@@ -322,7 +452,7 @@
                     </div>
                 @endif
                 @include('sLMS::workspace.editor')
-            @elseif($record && $selection !== 'module')
+            @elseif($record && !$moduleOverview)
                 <h3>{{ $record->title }}</h3>
                 <p class="slms-workspace__readonly">{{ $record->content ?? $record->description }}</p>
                 @if($selection === 'lesson')
@@ -338,24 +468,8 @@
                 @endif
             @endif
 
-            @if($selection === 'module')
-                <div class="slms-workspace__editor-header"><div><h3>{{ $module->title }}</h3><small>{{ $modules->firstWhere('id', $moduleId)->lessons->count() }} @lang('sLMS::workspace.lectures') · {{ \Seiger\sLMS\Support\LessonMedia::duration($modules->firstWhere('id', $moduleId)->lessons->sum('duration_seconds')) }}</small></div>@if($canWrite)<x-evo::button icon="settings" :label="__('sLMS::workspace.module_details')" x-on:click="go('module-details', {{ $moduleId }})" />@endif</div>
-                <section class="slms-workspace__materials">
-                    <h3>@lang('sLMS::workspace.materials')</h3>
-                    <div class="evo-ui-table-wrap"><table class="evo-ui-table"><thead><tr><th>@lang('sLMS::workspace.lecture')</th><th>@lang('sLMS::workspace.duration')</th><th>@lang('sLMS::global.courses.status')</th></tr></thead><tbody>
-                    @forelse($modules->firstWhere('id', $moduleId)->lessons as $lesson)
-                        <tr wire:key="module-lecture-{{ $lesson->id }}"><td><button type="button" class="evo-ui-table-link" x-on:click="go('lesson', {{ $lesson->id }})">{{ $loop->iteration }}. {{ $lesson->title }}</button></td><td>{{ \Seiger\sLMS\Support\LessonMedia::duration($lesson->duration_seconds) ?: '—' }}</td><td>{{ __('sLMS::global.courses.' . ($lesson->published ? 'published' : 'draft')) }}</td></tr>
-                    @empty
-                        <tr><td colspan="3" class="evo-ui-table-empty">@lang('sLMS::workspace.no_lectures')</td></tr>
-                    @endforelse
-                    </tbody></table></div>
-                    <div class="slms-workspace__actions">
-                        @if($canWrite)
-                            <x-evo::button icon="plus" :label="__('sLMS::workspace.add_lecture')" x-on:click="go('new-lesson', {{ $moduleId }})" />
-                        @endif
-                        @if($module->kind !== 'introduction')<x-evo::button icon="clipboard-check" :label="__('sLMS::workspace.module_test')" x-on:click="go('assessment', {{ $moduleId }})" />@endif
-                    </div>
-                </section>
+            @if($moduleOverview && $module)
+                @include('sLMS::workspace.module-overview')
             @endif
         </section>
     </div>

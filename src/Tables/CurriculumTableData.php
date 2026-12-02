@@ -130,10 +130,11 @@ class CurriculumTableData implements ModuleTableProvider
     }
 
     /**
-     * Supply blank fields for a new draft module or lesson.
+     * Supply blank drafts, including lecture headings, an unset editor preference and disabled tests.
      *
      * @return array<string, mixed>
      * @since 0.1.0
+     * @since 0.2.0 Add the optional extended lecture heading.
      */
     public function modalDefaults(): array
     {
@@ -141,15 +142,16 @@ class CurriculumTableData implements ModuleTableProvider
 
         return ['title' => '', 'slug' => '', $this->bodyField() => '', 'published' => false]
             + ($this->lessons
-                ? ['video_url' => '', 'duration' => '', 'attachments' => [], 'details' => ['image' => '', 'list_image' => '']]
-                : ['kind' => 'module']);
+                ? ['video_url' => '', 'duration' => '', 'attachments' => [], 'details' => ['longtitle' => '', 'content_editor' => '', 'image' => '', 'list_image' => '']]
+                : ['assessment_enabled' => false]);
     }
 
     /**
-     * Look up the record within its current parent and load its editable fields.
+     * Load scoped lecture headings and editor preference, or the module's optional test setting.
      *
      * @return array<string, mixed>
      * @since 0.1.0
+     * @since 0.2.0 Load the optional heading from lecture metadata.
      */
     public function modalData(int $id): array
     {
@@ -160,10 +162,11 @@ class CurriculumTableData implements ModuleTableProvider
         if ($this->lessons) {
             $data += ['video_url' => $record->video_url ?? '', 'duration' => LessonMedia::duration($record->duration_seconds),
                 'attachments' => $record->attachments ?? [], 'details' => [
+                    'longtitle' => $record->details['longtitle'] ?? '', 'content_editor' => $record->details['content_editor'] ?? '',
                     'image' => $record->details['image'] ?? '', 'list_image' => $record->details['list_image'] ?? '',
                 ]];
         } else {
-            $data['kind'] = $record->kind;
+            $data['assessment_enabled'] = $record->assessment_enabled;
         }
         return $data;
     }
@@ -277,11 +280,12 @@ class CurriculumTableData implements ModuleTableProvider
     }
 
     /**
-     * Validate the Evo UI form, including slug uniqueness within its parent.
+     * Validate scoped slugs, lecture headings, editor preference and media without dropping metadata.
      *
      * @param array<string, mixed> $data
      * @return array<string, mixed>
      * @since 0.1.0
+     * @since 0.2.0 Validate optional extended headings and preserve omitted values.
      */
     private function validate(array $data, Module|Lesson $record, HasMany $records): array
     {
@@ -308,9 +312,12 @@ class CurriculumTableData implements ModuleTableProvider
             'modalData.published' => ['required', 'boolean'],
         ];
         if ($this->lessons) {
-            // Older callers may omit new fields; omission must never erase stored media.
+            // Older callers may omit new fields; omission must retain headings and media.
             $data += ['video_url' => $record->video_url ?? '', 'duration' => LessonMedia::duration($record->duration_seconds),
-                'attachments' => $record->attachments ?? [], 'details' => array_intersect_key($record->details ?? [], array_flip(['image', 'list_image']))];
+                'attachments' => $record->attachments ?? [], 'details' => array_intersect_key($record->details ?? [], array_flip(['longtitle', 'content_editor', 'image', 'list_image']))];
+            if (is_string($data['details']['longtitle'] ?? null)) {
+                $data['details']['longtitle'] = trim($data['details']['longtitle']);
+            }
             $safePath = static function ($attribute, $value, $fail): void {
                 if (is_string($value) && $value !== '' && !LessonMedia::safePath($value)) {
                     $fail(__('sLMS::workspace.invalid_media_path'));
@@ -325,22 +332,23 @@ class CurriculumTableData implements ModuleTableProvider
                 'modalData.attachments.*' => ['array:title,path'],
                 'modalData.attachments.*.title' => ['required', 'string', 'max:255'],
                 'modalData.attachments.*.path' => ['required', 'string', 'max:2048', $safePath],
-                'modalData.details' => ['array:image,list_image'],
+                'modalData.details' => ['array:longtitle,content_editor,image,list_image'],
+                'modalData.details.longtitle' => ['nullable', 'string', 'max:255'],
+                'modalData.details.content_editor' => ['nullable', 'string', 'max:255'],
                 'modalData.details.image' => ['nullable', 'string', 'max:2048', $safePath],
                 'modalData.details.list_image' => ['nullable', 'string', 'max:2048', $safePath],
             ];
         } else {
-            $data['kind'] ??= $record->kind ?? 'module';
-            $rules['modalData.kind'] = ['required', 'in:module,introduction'];
-            if ($data['kind'] === 'introduction' && $record->exists && $record->assessment()->whereHas('questions')->exists()) {
-                throw ValidationException::withMessages(['modalData.kind' => __('sLMS::workspace.introduction_has_test')]);
-            }
+            $data['assessment_enabled'] ??= $record->assessment_enabled ?? false;
+            $rules['modalData.assessment_enabled'] = ['required', 'boolean'];
         }
         $validated = Validator::make(['modalData' => $data], $rules, [
             'modalData.slug.regex' => __('sLMS::global.courses.slug_help'),
             'modalData.slug.unique' => __('sLMS::global.curriculum.slug_taken'),
         ], [
-            'modalData.title' => __('sLMS::global.courses.title'),
+            'modalData.title' => __($this->lessons ? 'sLMS::workspace.heading' : 'sLMS::global.courses.title'),
+            'modalData.details.longtitle' => __('sLMS::workspace.extended_heading'),
+            'modalData.details.content_editor' => __('sLMS::workspace.editor'),
             'modalData.slug' => __('sLMS::global.courses.slug'),
             'modalData.' . $body => __($this->lessons ? 'sLMS::global.curriculum.content' : 'sLMS::global.courses.description'),
             'modalData.published' => __('sLMS::global.courses.published'),
@@ -350,6 +358,12 @@ class CurriculumTableData implements ModuleTableProvider
             $validated['duration_seconds'] = LessonMedia::seconds($validated['duration'] ?? '');
             unset($validated['duration']);
             $validated['details'] = array_replace($record->details ?? [], $validated['details'] ?? []);
+            if (($validated['details']['longtitle'] ?? '') === '') {
+                unset($validated['details']['longtitle']);
+            }
+            if (($validated['details']['content_editor'] ?? '') === '') {
+                unset($validated['details']['content_editor']);
+            }
         }
         return $validated;
     }

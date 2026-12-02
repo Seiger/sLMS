@@ -13,7 +13,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 class AssessmentAccess
 {
     /**
-     * Require a web account and a published course and module.
+     * Require a web account, a published course and module, and an enabled module test.
      *
      * Sites can extend this check with their course access policy.
      *
@@ -21,7 +21,7 @@ class AssessmentAccess
      */
     public function authorize(Module $module, int $webUserId): void
     {
-        if ($webUserId < 1 || !$module->published || !$module->course?->published) {
+        if ($webUserId < 1 || !$module->assessment_enabled || !$module->published || !$module->course?->published) {
             throw new NotFoundHttpException();
         }
     }

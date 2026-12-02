@@ -11,7 +11,7 @@
 
 sLMS is a learning management package for Evolution CMS. It is being developed to manage courses, lessons, enrolments, progress, assessments, and certificates.
 
-In the manager, **Modules → Courses** opens the course overview. Use the **Courses** tab to manage courses and open their modules. Each module has a lesson list and a test with questions and answer options.
+In the manager, **Modules → Courses** opens the course overview. Use the **Courses** tab to manage courses and open their modules. Lectures can be edited in the module list. Each module supports zero or more trainers and one optional test with questions and answer options.
 
 Signed-in learners can take tests in published modules, save a draft, and submit it for scoring.
 
@@ -28,6 +28,8 @@ Once version 0.1.0 is tagged, use `^0.1` for installations that track tagged rel
 Evolution CMS discovers `Seiger\sLMS\sLMSServiceProvider` during package installation.
 
 Run the sLMS schema migration from the Evolution CMS `core` directory before opening the course manager. It creates missing tables and preserves existing data.
+
+When updating an installation with an authoritative Composer class map, run `composer dump-autoload --classmap-authoritative` from `core` before the package migrations.
 
 ```sh
 php artisan migrate --path=vendor/seiger/slms/database/migrations

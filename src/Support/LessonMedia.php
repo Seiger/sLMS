@@ -47,6 +47,24 @@ class LessonMedia
         return $seconds === null ? '' : sprintf('%d:%02d', intdiv($seconds, 60), $seconds % 60);
     }
 
+    /** Format a module total with translated units rather than unbounded minutes. @since 0.2.0 */
+    public static function summaryDuration(int $seconds): string
+    {
+        $parts = [];
+        foreach (['hours_short' => intdiv($seconds, 3600), 'minutes_short' => intdiv($seconds % 3600, 60), 'seconds_short' => $seconds % 60] as $unit => $value) {
+            if ($value > 0) $parts[] = $value . ' ' . __('sLMS::workspace.' . $unit);
+        }
+        return implode(' ', $parts) ?: '0 ' . __('sLMS::workspace.minutes_short');
+    }
+
+    /** Resolve a validated image or attachment path against subdirectory installations. @since 0.2.0 */
+    public static function publicUrl(?string $path): string
+    {
+        $path = trim($path ?? '');
+        if (!self::safePath($path)) return '';
+        return preg_match('~^https?://~i', $path) || str_starts_with($path, '/') ? $path : rtrim(EVO_SITE_URL, '/') . '/' . $path;
+    }
+
     /** Allow HTTP(S) URLs and local media paths, rejecting executable schemes and traversal. @since 0.2.0 */
     public static function safePath(string $value): bool
     {

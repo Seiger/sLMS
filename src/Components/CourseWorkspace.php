@@ -3,6 +3,7 @@
 namespace Seiger\sLMS\Components;
 
 use EvoUI\Livewire\ModuleTable;
+use EvoUI\Support\RichTextEditor;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Arr;
 use Livewire\Attributes\Locked;
@@ -11,13 +12,15 @@ use Seiger\sLMS\Models\AssessmentQuestion;
 use Seiger\sLMS\Models\Course;
 use Seiger\sLMS\Models\Lesson;
 use Seiger\sLMS\Models\Module;
+use Seiger\sLMS\Models\ModuleTrainer;
 use Seiger\sLMS\Support\ManagerAccess;
 use Seiger\sLMS\Tables\CurriculumTableData;
+use Seiger\sLMS\Tables\TrainersTableData;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
- * Author a course beside its outline using native Evo UI fields and scoped providers.
+ * Author modules, inline lessons and optional trainer profiles with scoped Evo UI forms.
  *
  * @since 0.2.0
  */
@@ -58,6 +61,9 @@ class CourseWorkspace extends ModuleTable
 
     public bool $saved = false;
 
+    #[Locked]
+    public int $editorMountRevision = 0;
+
     /** Open the requested course without loading an answer key for read-only managers. @since 0.2.0 */
     public function mount(string $preset = 'slms.courses', array $context = []): void
     {
@@ -79,6 +85,7 @@ class CourseWorkspace extends ModuleTable
             $this->pendingNavigation = compact('selection', 'id');
             return;
         }
+        $this->pendingNavigation = null;
         $this->openSelection($selection, $id);
     }
 
@@ -95,6 +102,7 @@ class CourseWorkspace extends ModuleTable
             $this->pendingNavigation = ['selection' => 'settings', 'id' => $this->courseId, 'section' => $section, 'locale' => $locale];
             return;
         }
+        $this->pendingNavigation = null;
         $this->openSelection('settings', $this->courseId, $section, $locale);
     }
 
@@ -130,31 +138,47 @@ class CourseWorkspace extends ModuleTable
         }
     }
 
-    /** Keep the shared provider's validation, transactions and question revisions. */
+    /** Save scoped data and the effective lecture editor, retaining inline state and assessment revisions. @since 0.2.0 */
     public function saveModal(): void
     {
         ManagerAccess::authorize(write: true);
         if (!$this->modalOpen) {
             throw new HttpException(422);
         }
+        if ($this->preset === 'slms.lessons' && ($this->modalData['details']['content_editor'] ?? '') !== '') {
+            $this->modalData['details']['content_editor'] = $this->modalEditorValue(['name' => 'content'], '');
+        }
         $this->validateModalData();
         $id = $this->provider()->saveModal($this->modalData, $this->modalRecordId, $this->modalMode);
         $selection = match ($this->selection) {
             'new-module' => 'module-details',
-            'new-lesson' => 'lesson',
+            'new-lesson' => 'lesson-inline',
+            'new-trainer' => 'module',
+            'trainer' => 'module',
             'new-question' => 'question',
             default => $this->selection,
         };
-        $this->openSelection($selection, (int) $id);
+        $this->openSelection($selection, in_array($this->selection, ['trainer', 'new-trainer'], true) ? (int) $this->moduleId : (int) $id);
         $this->saved = true;
         $this->dispatch('evo-ui:form.saved', preset: $this->preset, recordId: $id);
         $this->dispatch('slms-workspace-saved');
     }
 
-    /** Render one settings section while the provider retains the other stored settings. @since 0.2.0 */
+    /** Render scoped fields, including the quick lecture image, while retaining the full saved payload. @since 0.2.0 */
     public function modalFields(): array
     {
         $fields = parent::modalFields();
+        if ($this->preset === 'slms.lessons') {
+            foreach ($fields as &$field) {
+                if (($field['name'] ?? '') === 'content') {
+                    $field['id_suffix'] = 'r' . $this->editorMountRevision . '-' . preg_replace('/[^a-z0-9_-]/i', '-', $this->modalEditorValue($field, ''));
+                }
+            }
+            unset($field);
+        }
+        if (in_array($this->selection, ['lesson-inline', 'new-lesson'], true)) {
+            return array_values(array_filter($fields, static fn (array $field): bool => in_array($field['name'], ['title', 'details.longtitle', 'details.image', 'video_url', 'duration', 'published'], true)));
+        }
         if ($this->selection !== 'settings') {
             return $fields;
         }
@@ -186,6 +210,84 @@ class CourseWorkspace extends ModuleTable
         return $this->preset === 'slms.lessons'
             ? __('sLMS::workspace.' . ($this->modalMode === 'create' ? 'create_lecture' : 'edit_lecture'))
             : parent::modalTitle();
+    }
+
+    /**
+     * List available lecture editors, keeping the active name visible even with one option.
+     *
+     * @param array<string, mixed> $field
+     * @return list<array{value: string, label: string}>
+     * @since 0.2.0
+     */
+    public function modalEditorOptions(array $field): array
+    {
+        if ($this->preset !== 'slms.lessons' || ($field['name'] ?? '') !== 'content') {
+            return parent::modalEditorOptions($field);
+        }
+        $editors = $this->availableLectureEditors();
+        return array_map(static fn (string $editor): array => [
+            'value' => $editor, 'label' => $editor === 'none' ? __('evo::global.none') : $editor,
+        ], $editors ?: ['none']);
+    }
+
+    /**
+     * Resolve the saved lecture preference, then the system editor or an available fallback.
+     *
+     * @param array<string, mixed> $field
+     * @param string $fieldId Native field identifier passed through for other presets.
+     * @return string Registered editor name or none for a plain textarea.
+     * @since 0.2.0
+     */
+    public function modalEditorValue(array $field, string $fieldId): string
+    {
+        if ($this->preset !== 'slms.lessons' || ($field['name'] ?? '') !== 'content') {
+            return parent::modalEditorValue($field, $fieldId);
+        }
+        $available = $this->availableLectureEditors();
+        $preferred = $this->modalData['details']['content_editor'] ?? '';
+        if (is_string($preferred) && in_array($preferred, $available, true)) return $preferred;
+        $system = RichTextEditor::configuredEditor();
+        return in_array($system, $available, true) ? $system : ($available[0] ?? 'none');
+    }
+
+    /**
+     * Select a scoped lecture editor and force replacement of its ignored editor subtree.
+     *
+     * The browser synchronizes content before calling this method; the preference is saved with the lecture.
+     *
+     * @param string $fieldId Current lecture content field, including its mount revision.
+     * @param string $editor Requested registered editor name; unavailable names resolve to the system choice.
+     * @return void
+     * @since 0.2.0
+     */
+    public function selectModalEditor(string $fieldId, string $editor): void
+    {
+        ManagerAccess::authorize(write: true);
+        $this->provider();
+        if ($this->preset !== 'slms.lessons') {
+            parent::selectModalEditor($fieldId, $editor);
+            return;
+        }
+        if (!$this->modalOpen || !str_starts_with($fieldId, 'evo-modal-slms-lessons-content-r' . $this->editorMountRevision . '-') || $this->selection !== 'lesson') {
+            throw new HttpException(422);
+        }
+        $this->modalData['details']['content_editor'] = in_array($editor, $this->availableLectureEditors(), true) ? $editor : '';
+        $this->modalData['details']['content_editor'] = $this->modalEditorValue(['name' => 'content'], $fieldId);
+        $this->editorMountRevision++;
+        $this->saved = false;
+    }
+
+    /**
+     * Include plain text when it is the system choice or no editor plugin remains.
+     *
+     * @return list<string>
+     * @since 0.2.0
+     */
+    private function availableLectureEditors(): array
+    {
+        $editors = $this->registeredRichTextEditors();
+        if (RichTextEditor::configuredEditor() === 'none') array_unshift($editors, 'none');
+        return array_values(array_unique($editors ?: ['none']));
     }
 
     /** Move a sibling without changing the selected record or its unsaved form. @since 0.2.0 */
@@ -223,7 +325,7 @@ class CourseWorkspace extends ModuleTable
         $provider->reorderRow((int) $id, $target, $position === $ids->count() ? 'after' : 'before');
     }
 
-    /** Scope every inherited Evo UI action to the locked course and current parent. */
+    /** Scope inherited Evo UI actions, including trainer edits, to the locked course and parent. @since 0.2.0 */
     protected function provider(): object
     {
         ManagerAccess::authorize();
@@ -239,14 +341,17 @@ class CourseWorkspace extends ModuleTable
             if ($this->modalRecordId !== null) {
                 $this->course()->modules()->findOrFail($this->modalRecordId);
             }
-        } elseif (in_array($this->preset, ['slms.lessons', 'slms.assessment'], true)) {
+        } elseif (in_array($this->preset, ['slms.lessons', 'slms.assessment', 'slms.trainers'], true)) {
             $module = $this->course()->modules()->findOrFail($this->moduleId);
-            $parent = $this->context[$this->preset === 'slms.lessons' ? 'parent_id' : 'module'] ?? null;
+            $parent = $this->context[$this->preset === 'slms.assessment' ? 'module' : 'parent_id'] ?? null;
             if ($parent !== (int) $module->id) {
                 throw new NotFoundHttpException();
             }
             if ($this->modalRecordId !== null && $this->preset === 'slms.lessons') {
                 $module->lessons()->findOrFail($this->modalRecordId);
+            }
+            if ($this->modalRecordId !== null && $this->preset === 'slms.trainers') {
+                $module->trainers()->findOrFail($this->modalRecordId);
             }
         } else {
             throw new NotFoundHttpException();
@@ -275,12 +380,17 @@ class CourseWorkspace extends ModuleTable
         return Course::query()->findOrFail($this->courseId);
     }
 
-    /** Load a scoped record, preserving locked section/language state across saves. @since 0.2.0 */
+    /**
+     * Open one guarded authoring surface or mutate an optional module component.
+     *
+     * Test switches preserve assessment records; trainer removal affects only a course-scoped profile.
+     * @since 0.2.0
+     */
     private function openSelection(string $selection, int $id, ?string $section = null, ?string $locale = null): void
     {
         if (!in_array($selection, [
             'empty', 'back', 'settings', 'module', 'module-details', 'lesson', 'assessment', 'assessment-list', 'question',
-            'new-module', 'new-lesson', 'new-question',
+            'new-module', 'new-lesson', 'new-question', 'lesson-inline', 'trainer', 'new-trainer', 'remove-trainer', 'enable-test', 'disable-test',
         ], true)) {
             throw new NotFoundHttpException();
         }
@@ -295,7 +405,29 @@ class CourseWorkspace extends ModuleTable
             $this->dispatch('slms-close-course')->to(ModulePanel::class);
             return;
         }
-        if (str_starts_with($selection, 'new-') || $selection === 'question') {
+        if (in_array($selection, ['enable-test', 'disable-test'], true)) {
+            ManagerAccess::authorize(write: true);
+            $course->getConnection()->transaction(function () use ($course, $id, $selection): void {
+                $module = $course->modules()->lockForUpdate()->findOrFail($id);
+                $module->assessment_enabled = $selection === 'enable-test';
+                $module->save();
+            }, 3);
+            $this->openSelection($selection === 'enable-test' ? 'assessment' : 'module', $id);
+            return;
+        }
+        if (in_array($selection, ['trainer', 'new-trainer', 'remove-trainer'], true)
+            && !\Illuminate\Support\Facades\Schema::hasTable('s_lms_module_trainers')) {
+            throw new HttpException(422);
+        }
+        if ($selection === 'remove-trainer') {
+            ManagerAccess::authorize(write: true);
+            $trainer = ModuleTrainer::query()->whereHas('module', fn ($query) => $query->where('course_id', $this->courseId))->findOrFail($id);
+            $parentId = (int) $trainer->module_id;
+            (new TrainersTableData(['parent_id' => $parentId]))->remove($id);
+            $this->openSelection('module', $parentId);
+            return;
+        }
+        if (str_starts_with($selection, 'new-') || in_array($selection, ['question', 'trainer', 'lesson-inline'], true)) {
             ManagerAccess::authorize(write: true);
         }
 
@@ -309,7 +441,12 @@ class CourseWorkspace extends ModuleTable
             }
             $preset = 'slms.modules';
             $context = ['parent_id' => $this->courseId];
-        } elseif ($selection === 'lesson') {
+        } elseif (in_array($selection, ['trainer', 'new-trainer'], true)) {
+            $moduleId = $selection === 'new-trainer' ? $id : (int) ModuleTrainer::query()->whereHas('module', fn ($query) => $query->where('course_id', $this->courseId))->findOrFail($id)->module_id;
+            $course->modules()->findOrFail($moduleId);
+            $preset = 'slms.trainers';
+            $context = ['parent_id' => $moduleId];
+        } elseif (in_array($selection, ['lesson', 'lesson-inline'], true)) {
             $lesson = Lesson::query()->whereHas('module', fn ($query) => $query->where('course_id', $this->courseId))->findOrFail($id);
             $moduleId = (int) $lesson->module_id;
             $preset = 'slms.lessons';
@@ -325,7 +462,7 @@ class CourseWorkspace extends ModuleTable
 
         if (in_array($selection, ['assessment', 'assessment-list', 'question', 'new-question'], true)) {
             $module = $course->modules()->findOrFail($moduleId);
-            if ($module->kind === 'introduction') {
+            if (!$module->assessment_enabled) {
                 throw new NotFoundHttpException();
             }
             if ($selection === 'assessment' && ManagerAccess::allows(write: true)) {
@@ -386,7 +523,12 @@ class CourseWorkspace extends ModuleTable
         }
     }
 
-    /** Load outline summaries and prompts, exposing answer keys only in a writable editor. @since 0.2.0 */
+    /**
+     * Load the compact outline and selected module's media, trainers and question counts.
+     *
+     * Other modules do not load lecture bodies or media, and read-only managers never receive answer keys.
+     * @since 0.2.0
+     */
     public function render(): View
     {
         ManagerAccess::authorize();
@@ -415,10 +557,16 @@ class CourseWorkspace extends ModuleTable
             $questionCount = $this->provider()->total();
         }
         $module = $this->moduleId ? $course->modules()->findOrFail($this->moduleId) : null;
+        $trainersReady = \Illuminate\Support\Facades\Schema::hasTable('s_lms_module_trainers');
+        $moduleOverview = in_array($this->selection, ['module', 'lesson-inline', 'new-lesson'], true);
+        if ($module && $moduleOverview) {
+            $module->load(['lessons' => fn ($query) => $query->select(['id', 'module_id', 'title', 'position', 'published', 'duration_seconds', 'video_url', 'attachments']), 'assessment' => fn ($query) => $query->withCount('questions')]);
+            if ($trainersReady) $module->load('trainers');
+        }
         $record = match ($this->selection) {
             'settings' => $course,
             'module', 'module-details' => $module,
-            'lesson' => $module?->lessons()->findOrFail($this->modalRecordId ?? $this->selectedId),
+            'lesson', 'lesson-inline' => $module?->lessons()->findOrFail($this->modalRecordId ?? $this->selectedId),
             default => null,
         };
 
@@ -434,6 +582,7 @@ class CourseWorkspace extends ModuleTable
             'questions' => $questions, 'questionCount' => $questionCount, 'controller' => $this,
             'questionNavigation' => $questionNavigation, 'questionIndex' => $questionIndex,
             'nextLectureId' => $nextLectureId,
+            'moduleOverview' => $moduleOverview, 'trainersReady' => $trainersReady,
         ]);
     }
 }

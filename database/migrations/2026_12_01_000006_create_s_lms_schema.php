@@ -3,16 +3,21 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\DB;
 use Seiger\sLMS\Support\LessonMediaUpgrade;
 
 /**
- * Defines the complete sLMS schema and upgrades legacy lesson media without losing its source.
+ * Defines module trainers and optional tests while preserving existing learning data.
  *
  * @since 0.2.0
  */
 return new class extends Migration
 {
     private const MEDIA_PREDECESSOR = '2026_11_17_000003_create_s_lms_schema';
+
+    private const PREVIOUS_WORKSPACE_SCHEMA = '2026_11_22_000004_create_s_lms_schema';
+
+    private const PREVIOUS_MODULE_SCHEMA = '2026_12_01_000005_create_s_lms_schema';
 
     private const PREVIOUS_SCHEMA = '2026_11_17_000001_create_s_lms_schema';
 
@@ -28,7 +33,7 @@ return new class extends Migration
     ];
 
     /**
-     * Create the missing tables in foreign-key dependency order.
+     * Create missing trainer and learning tables without importing project data.
      *
      * @since 0.2.0
      */
@@ -45,9 +50,20 @@ return new class extends Migration
                 $table->json('details')->nullable();
             });
         }
-        if (!Schema::hasColumn('s_lms_modules', 'kind')) {
+        $addingAssessmentSetting = !Schema::hasColumn('s_lms_modules', 'assessment_enabled');
+        $hasLegacyKind = Schema::hasColumn('s_lms_modules', 'kind');
+        if ($addingAssessmentSetting) {
             Schema::table('s_lms_modules', static function (Blueprint $table): void {
-                $table->string('kind', 24)->default('module');
+                $table->boolean('assessment_enabled')->default(false);
+            });
+        }
+        if ($addingAssessmentSetting || $hasLegacyKind) {
+            DB::table('s_lms_modules')->whereIn('id', DB::table('s_lms_assessments')->select('module_id'))
+                ->update(['assessment_enabled' => true]);
+        }
+        if ($hasLegacyKind) {
+            Schema::table('s_lms_modules', static function (Blueprint $table): void {
+                $table->dropColumn('kind');
             });
         }
         foreach (['video_url', 'duration_seconds', 'attachments', 'details'] as $column) {
@@ -74,7 +90,7 @@ return new class extends Migration
         $repository = app('migration.repository');
         $previous = $repository->repositoryExists() ? $repository->getRan() : [];
         // An upgrade rollback must not discard source backups or existing learning data.
-        if (array_intersect($previous, [self::MEDIA_PREDECESSOR, self::PREVIOUS_ATTEMPTS_SCHEMA, self::PREVIOUS_SCHEMA, ...array_values(self::PREVIOUS_MIGRATIONS)])) {
+        if (array_intersect($previous, [self::PREVIOUS_MODULE_SCHEMA, self::PREVIOUS_WORKSPACE_SCHEMA, self::MEDIA_PREDECESSOR, self::PREVIOUS_ATTEMPTS_SCHEMA, self::PREVIOUS_SCHEMA, ...array_values(self::PREVIOUS_MIGRATIONS)])) {
             return;
         }
         foreach (array_reverse(array_keys($this->tables())) as $table) {
@@ -109,13 +125,25 @@ return new class extends Migration
                 $table->string('slug', 191);
                 $table->string('title');
                 $table->text('description')->nullable();
-                $table->string('kind', 24)->default('module');
+                $table->boolean('assessment_enabled')->default(false);
                 $table->unsignedInteger('position')->default(0);
                 $table->boolean('published')->default(false);
                 $table->timestamps();
 
                 $table->unique(['course_id', 'slug']);
                 $table->index(['course_id', 'position', 'id']);
+            },
+            's_lms_module_trainers' => static function (Blueprint $table): void {
+                $table->engine = 'InnoDB';
+                $table->id();
+                $table->foreignId('module_id')->constrained('s_lms_modules')->cascadeOnDelete();
+                $table->string('name');
+                $table->string('role')->nullable();
+                $table->text('description')->nullable();
+                $table->text('image')->nullable();
+                $table->unsignedInteger('position')->default(0);
+                $table->timestamps();
+                $table->index(['module_id', 'position', 'id']);
             },
             's_lms_lessons' => static function (Blueprint $table): void {
                 $table->engine = 'InnoDB';

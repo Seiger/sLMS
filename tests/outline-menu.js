@@ -30,7 +30,7 @@ function controller(width = 1920, height = 1080) {
     component.$nextTick = callback => callback();
     component.syncEditorValues = async () => { calls.push(['sync']); };
     const row = {
-        dataset: { slmsOutlineKind: 'module', slmsOutlineId: '7', slmsOutlineFirst: 'true', slmsOutlineLast: 'false', slmsOutlineIntroduction: 'false' },
+        dataset: { slmsOutlineKind: 'module', slmsOutlineId: '7', slmsOutlineFirst: 'true', slmsOutlineLast: 'false', slmsOutlineAssessmentEnabled: 'true' },
         closest() { return this; },
         querySelector(selector) { return selector.includes('title') ? { textContent: '<Sample> & "title"' } : trigger; },
         getBoundingClientRect() { return { left: 24, bottom: 120 }; },
@@ -47,6 +47,7 @@ function controller(width = 1920, height = 1080) {
     for (const [width, height] of [[1920, 1080], [3840, 2160], [375, 667]]) {
         const c = controller(width, height);
         c.component.openOutlineMenu(c.event(null, 'contextmenu'));
+        assert.equal(c.component.outlineMenu.assessmentEnabled, true);
         assert.equal(c.component.outlineMenu.title, '<Sample> & "title"');
         assert.equal(c.document.activeElement, c.items[0]);
         const x = parseFloat(c.menu.style.left), y = parseFloat(c.menu.style.top);
@@ -69,6 +70,10 @@ function controller(width = 1920, height = 1080) {
         c.component.outlineMenuKeydown(c.event('Tab'));
         assert.equal(c.component.outlineMenu, null);
     }
+    const disabled = controller();
+    disabled.row.dataset.slmsOutlineAssessmentEnabled = 'false';
+    disabled.component.openOutlineMenu(disabled.event('F10'));
+    assert.equal(disabled.component.outlineMenu.assessmentEnabled, false);
     for (const [kind, selection] of [['module', 'module-details'], ['lesson', 'lesson'], ['test', 'assessment']]) {
         const c = controller();
         c.row.dataset.slmsOutlineKind = kind;

@@ -20,7 +20,7 @@
         <button type="button" role="menuitem" tabindex="-1" x-show="outlineMenu?.kind === 'module'" x-on:click="outlineAction('new-lesson')">
             <x-evo::icon name="plus" /> @lang('sLMS::workspace.add_lecture')
         </button>
-        <button type="button" role="menuitem" tabindex="-1" x-show="outlineMenu?.kind === 'module' && !outlineMenu?.introduction" x-on:click="outlineAction('assessment')">
+        <button type="button" role="menuitem" tabindex="-1" x-show="outlineMenu?.kind === 'module' && outlineMenu?.assessmentEnabled" x-on:click="outlineAction('assessment')">
             <x-evo::icon name="clipboard-check" /> @lang('sLMS::workspace.module_test')
         </button>
         <div role="separator" x-show="outlineMenu?.kind !== 'test'"></div>
