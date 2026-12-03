@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'section_materials' => 'Materiały kursu',
+    'course_materials_help' => 'Te pliki są dostępne we wszystkich lekcjach kursu. Poszczególne lekcje mogą również mieć własne załączniki.',
     'heading' => 'Nagłówek',
     'extended_heading' => 'Rozszerzony nagłówek',
     'assessment_enabled' => 'Włącz test',

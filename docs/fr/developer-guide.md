@@ -25,7 +25,7 @@ Avec une carte de classes Composer autoritaire, exécutez `composer dump-autoloa
 
 ## Médias structurés (0.2.0)
 
-La migration unique `2026_12_01_000006_create_s_lms_schema.php` définit le schéma et met à jour les installations existantes. Exécutez les migrations du paquet après Composer. Le nouveau nom permet la mise à jour des installations ayant déjà appliqué la précédente.
+La migration unique `2026_12_03_000001_create_s_lms_schema.php` définit le schéma et met à jour les installations existantes. Exécutez les migrations du paquet après Composer. Le nouveau nom permet la mise à jour des installations ayant déjà appliqué la précédente.
 
 `Module.assessment_enabled` est un booléen valant false par défaut. La mise à jour active les modules avec un test enregistré, laisse les autres désactivés puis supprime `kind`. Une nouvelle exécution conserve le réglage enregistré. Désactiver ne supprime aucune donnée de test. L’éditeur de questions, CourseWorkspace et AssessmentAccess contrôlent ce réglage pour toutes les actions des apprenants. `Lesson.video_url` est une URL HTTP(S) facultative ; `duration_seconds` contient des secondes entières ; `attachments` est une liste JSON `{title, path}` ; `details` contient notamment `image` et `list_image`. Le formulaire affiche `min:ss` ; `content` reste la description HTML.
 
@@ -72,7 +72,7 @@ La zone droite commence par le titre ou le formulaire de l’élément sélectio
 
 `lesson-inline` utilise le fournisseur existant avec `modalData` complet et une liste réduite de champs. Une seule forme active est rendue. `enable-test`, `disable-test` et `remove-trainer` passent par la protection des modifications et la vérification du cours. Seul le module sélectionné charge les métadonnées des leçons, les pièces jointes et les formateurs.
 
-La migration unique `2026_12_01_000006_create_s_lms_schema.php` ajoute les formateurs aux installations existantes. Exécutez les migrations après le déploiement ; avec une carte de classes autoritaire, lancez d’abord `composer dump-autoload --classmap-authoritative` dans `core`. L’ajout des formateurs reste indisponible avant la migration. Aucune donnée de projet n’est importée.
+La migration unique `2026_12_03_000001_create_s_lms_schema.php` ajoute les formateurs aux installations existantes. Exécutez les migrations après le déploiement ; avec une carte de classes autoritaire, lancez d’abord `composer dump-autoload --classmap-authoritative` dans `core`. L’ajout des formateurs reste indisponible avant la migration. Aucune donnée de projet n’est importée.
 
 `php tests/structured-media.php` inclut `tests/module-workspace.php` et vérifie CRUD, isolation des cours, modifications rapides, conservation des médias et tentatives, droits et rendu Blade réel avec SQLite temporaire. JS : `node tests/outline-menu.js` et `node tests/editor-dirty.js`.
 
@@ -87,3 +87,5 @@ L’état réactif actualise `window.documentDirty` et la classe `changed` du se
 `Lesson.details.content_editor` enregistre le nom de l’éditeur avec la leçon, sans nouvelle migration. `CourseWorkspace` vérifie les éditeurs disponibles via Evo UI : choix enregistré, puis éditeur système actuel, puis premier éditeur disponible ou `none`. Le sélecteur affiche le choix effectif. L’enregistrement remplace un nom devenu indisponible ; les anciens clients omettant ce champ conservent sa valeur enregistrée.
 
 Le champ `content` utilise la vue personnalisée prise en charge `workspace.rich-editor`. Avant `selectModalEditor()`, l’adaptateur synchronise le texte ; le serveur vérifie le droit d’écriture, le cours et le champ actif. Une révision de la clé du formulaire et `id_suffix` imposent le remplacement du bloc hors de `wire:ignore`. L’ancienne instance TinyMCE ou dTuiEditor est supprimée, puis la nouvelle reçoit le texte actuel. Le choix reste non enregistré jusqu’à l’enregistrement réussi de la leçon. L’adaptateur lit le contenu et les événements des deux éditeurs et conserve la racine pour les rappels asynchrones après remplacement du formulaire. Vérifications : `tests/editor-selection.php` via `php tests/structured-media.php`, et `node tests/editor-dirty.js`.
+
+Pour tester un dépôt du paquet sans ses propres dépendances, définissez `SLMS_TEST_AUTOLOAD` sur le fichier `core/vendor/autoload.php` du site puis lancez `php tests/structured-media.php`. Le test charge explicitement les classes du dépôt testé, vérifie le chemin du modèle et utilise une base SQLite temporaire, sans connexion à la base du site.

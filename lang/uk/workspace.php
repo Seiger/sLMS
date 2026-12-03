@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'section_materials' => 'Матеріали курсу',
+    'course_materials_help' => 'Ці файли доступні в усіх лекціях курсу. Власні вкладення лекцій можна додавати окремо.',
     'heading' => 'Заголовок',
     'extended_heading' => 'Розширений заголовок',
     'assessment_enabled' => 'Увімкнути тест',

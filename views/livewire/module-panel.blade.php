@@ -1,5 +1,7 @@
 <x-evo::module-tab-shell :tabs="$tabs" model="activeTab" label="sLMS" :panel-class="$course ? 'slms-course-panel' : ''" x-on:slms-workspace-saved.window="afterSaved()">
-    @if(!$schemaReady)
+    @if($activeTab === 'configuration')
+        <livewire:slms.configuration-form key="slms-configuration" />
+    @elseif(!$schemaReady)
         <p class="evo-ui-empty">@lang('sLMS::global.courses.schema_missing')</p>
     @elseif($activeTab === 'overview')
         @include('sLMS::overview', ['overview' => $overview])

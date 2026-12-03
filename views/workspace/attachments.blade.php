@@ -1,7 +1,7 @@
 <div class="slms-workspace__attachments-add">
     <x-evo::button icon="plus" :label="__('sLMS::workspace.add_attachment')" :aria-label="__('sLMS::workspace.add_attachment')" wire:click="addModalItem('{{ $field['name'] }}')" />
 </div>
-<div class="slms-workspace__attachments {{ count((array) $value) === 0 ? 'slms-workspace__attachments--empty' : '' }}" wire:key="attachments-{{ $controller->modalRecordId ?? 'new' }}-{{ count((array) $value) }}">
+<div class="slms-workspace__attachments {{ count((array) $value) === 0 ? 'slms-workspace__attachments--empty' : '' }}" wire:key="attachments-{{ $fieldId }}-{{ $controller->modalRecordId ?? 'new' }}-{{ count((array) $value) }}">
     @if(count((array) $value) > 0)
         <div class="slms-workspace__attachment-head" aria-hidden="true">
             <span>@lang('sLMS::workspace.attachment_title')</span>
@@ -11,7 +11,7 @@
     @endif
     @forelse((array) $value as $index => $attachment)
         @php($inputId = $fieldId . '-' . $index)
-        <div class="slms-workspace__attachment" wire:key="attachment-{{ $controller->modalRecordId ?? 'new' }}-{{ $index }}">
+        <div class="slms-workspace__attachment" wire:key="attachment-{{ $fieldId }}-{{ $controller->modalRecordId ?? 'new' }}-{{ $index }}">
             <div>
                 <label class="slms-workspace__attachment-label" for="{{ $inputId }}-title">@lang('sLMS::workspace.attachment_title')</label>
                 <input id="{{ $inputId }}-title" class="evo-ui-input" type="text" placeholder="@lang('sLMS::workspace.attachment_title')" wire:model.live.debounce.250ms="{{ $model }}.{{ $index }}.title">

@@ -25,7 +25,7 @@ After adding the class to an installation with an authoritative Composer class m
 
 ## Structured lesson media (0.2.0)
 
-The single migration `2026_12_01_000006_create_s_lms_schema.php` defines the complete schema and upgrades existing installations. Run package migrations after updating Composer. The new migration name ensures installations that already applied its predecessor run this upgrade.
+The single migration `2026_12_03_000001_create_s_lms_schema.php` defines the complete schema and upgrades existing installations. Run package migrations after updating Composer. The new migration name ensures installations that already applied its predecessor run this upgrade.
 
 `Module.assessment_enabled` is a boolean defaulting to false. The upgrade enables modules with a stored assessment and leaves the others disabled, then removes `kind`. Re-running preserves the saved flag. Disabling never deletes assessment data. The question editor, CourseWorkspace and AssessmentAccess enforce the setting for all learner operations. `Lesson.video_url` is a nullable HTTP(S) URL; `duration_seconds` is a nullable integer number of seconds; `attachments` is a JSON list of `{title, path}`; `details` stores metadata including `image` and `list_image`. The form formats seconds as `min:ss`. `content` remains the HTML description.
 
@@ -72,7 +72,7 @@ The right area starts with the selected item's heading or form. There is no sepa
 
 `lesson-inline` uses the existing lesson provider with the complete `modalData` and a reduced field list. Only one active form is rendered. `enable-test`, `disable-test` and `remove-trainer` pass through the dirty guard and course ownership checks. Only the selected module loads lecture metadata, attachments and trainers; the rest of the outline does not load their bodies.
 
-The single migration `2026_12_01_000006_create_s_lms_schema.php` adds the trainer table to existing installations. Run package migrations after deployment; for an authoritative class map first run `composer dump-autoload --classmap-authoritative` in `core`. Trainer creation is unavailable before migration. No real project data is seeded or imported.
+The single migration `2026_12_03_000001_create_s_lms_schema.php` adds the trainer table to existing installations. Run package migrations after deployment; for an authoritative class map first run `composer dump-autoload --classmap-authoritative` in `core`. Trainer creation is unavailable before migration. No real project data is seeded or imported.
 
 `php tests/structured-media.php` includes `tests/module-workspace.php` and checks trainer CRUD, course isolation, quick saves, retained media and attempts, permissions and real Blade rendering in disposable SQLite. JS checks: `node tests/outline-menu.js` and `node tests/editor-dirty.js`.
 
@@ -87,3 +87,5 @@ Reactive form state updates `window.documentDirty` and the `changed` class of it
 `Lesson.details.content_editor` stores the editor name with the lecture, without a new migration. `CourseWorkspace` resolves availability through Evo UI: the saved choice takes priority, followed by the current system editor, then the first available editor or `none`. The selector displays the effective choice. Saving replaces an unavailable saved name with the effective editor; older clients omitting the field retain its stored value.
 
 The `content` field uses the supported custom `view`, `workspace.rich-editor`. Before `selectModalEditor()`, the adapter synchronizes current content; the server checks write permission, course scope and the active field. A form key revision and `id_suffix` force Livewire to replace the editor mount outside `wire:ignore`. The old TinyMCE or dTuiEditor instance is removed and the new instance receives current text. The choice remains unsaved until the lecture saves successfully. The adapter reads content and events from both editors and retains the workspace root for asynchronous callbacks after form replacement. Checks: `tests/editor-selection.php` through `php tests/structured-media.php`, and `node tests/editor-dirty.js`.
+
+For a package checkout without its own dependencies, set `SLMS_TEST_AUTOLOAD` to the site’s `core/vendor/autoload.php` and run `php tests/structured-media.php`. The harness explicitly maps classes to this checkout, checks the loaded model path, and uses a disposable SQLite database. It never connects to the configured site database.

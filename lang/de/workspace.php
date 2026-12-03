@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'section_materials' => 'Kursmaterialien',
+    'course_materials_help' => 'Diese Dateien stehen in allen Lektionen des Kurses zur Verfügung. Einzelne Lektionen können zusätzlich eigene Anhänge haben.',
     'heading' => 'Überschrift',
     'extended_heading' => 'Erweiterte Überschrift',
     'assessment_enabled' => 'Test aktivieren',

@@ -31,6 +31,7 @@ class ManagerAccess
         return $roleId > 0
             && (int) $core->getLoginUserID('mgr') > 0
             && $core->hasPermission('exec_module', 'mgr')
+            && ($roleId === ModuleAccess::ADMIN_ROLE || $core->hasPermission('slms', 'mgr'))
             && $module !== null
             && ModuleAccess::canRunFileModule($roleId, $module)
             && (!$write || $core->hasPermission('save_document', 'mgr'));

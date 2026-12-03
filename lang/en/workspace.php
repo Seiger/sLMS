@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'section_materials' => 'Course materials',
+    'course_materials_help' => 'These files are available in every lecture. Individual lectures can also have their own attachments.',
     'heading' => 'Heading',
     'extended_heading' => 'Extended heading',
     'assessment_enabled' => 'Enable test',

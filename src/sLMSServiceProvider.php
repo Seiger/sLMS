@@ -5,6 +5,7 @@ use EvoUI\EvoUI;
 use Seiger\sLMS\Components\CatalogueTable;
 use Seiger\sLMS\Components\CourseWorkspace;
 use Seiger\sLMS\Components\ModulePanel;
+use Seiger\sLMS\Components\ConfigurationForm;
 
 /**
  * Registers the sLMS manager, learner routes and database schema with Evolution CMS.
@@ -20,6 +21,7 @@ class sLMSServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        $this->mergeConfigFrom(dirname(__DIR__) . '/config/sLMSSettings.php', 'seiger.settings.sLMS');
         if (defined('IN_MANAGER_MODE') && IN_MANAGER_MODE === true) {
             $this->app->registerModule('sLMS', dirname(__DIR__) . '/module/sLMSModule.php', 'tabler-book');
         }
@@ -47,11 +49,28 @@ class sLMSServiceProvider extends ServiceProvider
             $this->mergeConfigFrom($root . '/config/assessment/table.php', 'slms.assessment.table');
             $ui = $this->app->make(EvoUI::class);
             $ui->registerComponent('slms.module-panel', ModulePanel::class);
+            $ui->registerComponent('slms.configuration-form', ConfigurationForm::class);
             $ui->registerComponent('slms.catalogue-table', CatalogueTable::class);
             $ui->registerComponent('slms.course-workspace', CourseWorkspace::class);
 
+            $this->registerManagerPermissionLexicon();
             $this->registerManagerMenuLabel();
         }
+    }
+
+    /**
+     * Bridge sLMS role labels into the native manager lexicon after package translations are loaded.
+     *
+     * @since 0.2.0
+     */
+    private function registerManagerPermissionLexicon(): void
+    {
+        $this->app->afterResolving('ManagerTheme', static function ($theme): void {
+            $theme->setLexicon('seiger_packages', __('sLMS::configuration.permissions_group'));
+            foreach (['permission_access', 'permission_settings'] as $key) {
+                $theme->setLexicon('sLMS::configuration.' . $key, __('sLMS::configuration.' . $key));
+            }
+        });
     }
 
     /**
@@ -70,6 +89,10 @@ class sLMSServiceProvider extends ServiceProvider
 
         $core['events']->listen('evolution.OnManagerPreFrameLoader', static function () use ($core, $moduleId, &$originalName): void {
             if (isset($core->modulesFromFile[$moduleId]['name'])) {
+                // Frame::process() initializes the manager session before this event.
+                // Providers register earlier, when the role and permissions may still be absent.
+                $core->modulesFromFile[$moduleId]['properties']['hidden'] =
+                    (int) ($_SESSION['mgrRole'] ?? 0) !== 1 && !$core->hasPermission('slms', 'mgr');
                 $originalName ??= $core->modulesFromFile[$moduleId]['name'];
                 $core->modulesFromFile[$moduleId]['name'] = e(__('sLMS::global.courses.list'));
             }

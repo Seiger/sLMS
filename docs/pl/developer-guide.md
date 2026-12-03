@@ -24,7 +24,7 @@ Przy autorytatywnej mapie klas Composer po dodaniu klasy uruchom `composer dump-
 
 ## Ustrukturyzowane multimedia (0.2.0)
 
-Jedyna migracja `2026_12_01_000006_create_s_lms_schema.php` tworzy pełny schemat i aktualizuje istniejące instalacje. Uruchom migracje pakietu po aktualizacji Composer. Nowa nazwa zapewnia wykonanie aktualizacji po wcześniejszej migracji.
+Jedyna migracja `2026_12_03_000001_create_s_lms_schema.php` tworzy pełny schemat i aktualizuje istniejące instalacje. Uruchom migracje pakietu po aktualizacji Composer. Nowa nazwa zapewnia wykonanie aktualizacji po wcześniejszej migracji.
 
 `Module.assessment_enabled` jest wartością boolean, domyślnie false. Aktualizacja włącza moduły z zapisanym testem, pozostałe pozostawia wyłączone i usuwa `kind`. Ponowne wykonanie zachowuje zapisany przełącznik. Wyłączenie nie usuwa danych testu. Edytor pytań, CourseWorkspace i AssessmentAccess sprawdzają ustawienie dla wszystkich działań ucznia. `Lesson.video_url`: opcjonalny adres HTTP(S); `duration_seconds`: całkowite sekundy; `attachments`: lista JSON `{title, path}`; `details`: metadane, w tym `image` i `list_image`. Formularz pokazuje `min:ss`; `content` pozostaje opisem HTML.
 
@@ -71,7 +71,7 @@ Prawy obszar zaczyna się od nagłówka lub formularza wybranego elementu. Nie m
 
 `lesson-inline` używa istniejącego dostawcy z pełnym `modalData` i skróconą listą pól. Renderowany jest tylko jeden aktywny formularz. `enable-test`, `disable-test` i `remove-trainer` przechodzą przez ochronę zmian i sprawdzenie kursu. Metadane lekcji, załączniki i trenerzy są ładowani tylko dla wybranego modułu.
 
-Jedyna migracja `2026_12_01_000006_create_s_lms_schema.php` dodaje trenerów do istniejących instalacji. Po wdrożeniu uruchom migracje pakietu; przy autorytatywnej mapie klas najpierw wykonaj `composer dump-autoload --classmap-authoritative` w `core`. Wcześniej dodawanie trenerów jest niedostępne. Dane projektu nie są importowane.
+Jedyna migracja `2026_12_03_000001_create_s_lms_schema.php` dodaje trenerów do istniejących instalacji. Po wdrożeniu uruchom migracje pakietu; przy autorytatywnej mapie klas najpierw wykonaj `composer dump-autoload --classmap-authoritative` w `core`. Wcześniej dodawanie trenerów jest niedostępne. Dane projektu nie są importowane.
 
 `php tests/structured-media.php` włącza `tests/module-workspace.php` i sprawdza CRUD, izolację kursów, szybki zapis, zachowanie mediów i podejść, prawa i rzeczywisty render Blade w tymczasowym SQLite. JS: `node tests/outline-menu.js` oraz `node tests/editor-dirty.js`.
 
@@ -86,3 +86,5 @@ Reaktywny stan formularza aktualizuje `window.documentDirty` i klasę `changed` 
 `Lesson.details.content_editor` zapisuje nazwę edytora razem z lekcją, bez nowej migracji. `CourseWorkspace` sprawdza dostępność przez Evo UI: zapisany wybór, aktualny edytor systemowy, następnie pierwszy dostępny edytor lub `none`. Lista pokazuje faktycznie używany wariant. Zapis zastępuje niedostępną nazwę; starsze klienty bez tego pola zachowują zapisaną wartość.
 
 Pole `content` używa obsługiwanego własnego widoku `workspace.rich-editor`. Przed `selectModalEditor()` adapter synchronizuje treść; serwer sprawdza prawo zapisu, kurs i aktywne pole. Rewizja klucza formularza i `id_suffix` wymuszają wymianę edytora poza `wire:ignore`. Poprzednia instancja TinyMCE lub dTuiEditor jest usuwana, a nowa otrzymuje bieżący tekst. Wybór pozostaje niezapisany do udanego zapisu lekcji. Adapter odczytuje treść i zdarzenia obu edytorów oraz zachowuje korzeń obszaru roboczego dla asynchronicznych wywołań po wymianie formularza. Kontrole: `tests/editor-selection.php` przez `php tests/structured-media.php` oraz `node tests/editor-dirty.js`.
+
+Aby sprawdzić repozytorium pakietu bez własnych zależności, ustaw `SLMS_TEST_AUTOLOAD` na plik `core/vendor/autoload.php` witryny i uruchom `php tests/structured-media.php`. Test jawnie ładuje klasy badanego repozytorium, sprawdza ścieżkę modelu i używa osobnej bazy SQLite zamiast bazy witryny.

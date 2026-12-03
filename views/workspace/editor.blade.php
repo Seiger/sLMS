@@ -48,6 +48,9 @@
         @endif
         @foreach($fields as $field)
             @if(!$lecture || !in_array($field['name'], $headingFields, true))
+                @if($lecture && $field['name'] === 'attachments')
+                    @include('sLMS::workspace.course-materials')
+                @endif
                 @include('evo::components.table.module.modal-field', ['field' => $field])
             @endif
         @endforeach

@@ -6,6 +6,7 @@ return [
         'create' => 'Créer un cours',
         'edit' => 'Modifier le cours',
         'title' => 'Titre',
+        'position' => 'Ordre',
         'slug' => 'Slug',
         'slug_form_help' => 'Pour un nouveau cours, le slug est généré à partir du titre. Vous pouvez le modifier avec des lettres latines minuscules, des chiffres et des traits d’union entre les mots.',
         'slug_help' => 'Utilisez des lettres latines minuscules, des chiffres et des traits d’union entre les mots.',

@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'section_materials' => 'Supports du cours',
+    'course_materials_help' => 'Ces fichiers sont disponibles dans toutes les leçons du cours. Chaque leçon peut aussi avoir ses propres pièces jointes.',
     'heading' => 'Titre',
     'extended_heading' => 'Titre développé',
     'assessment_enabled' => 'Activer le test',

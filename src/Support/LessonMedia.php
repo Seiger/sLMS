@@ -18,6 +18,35 @@ use InvalidArgumentException;
 class LessonMedia
 {
     /**
+     * Merge course-wide and lecture files in display order, showing each safe URL once.
+     *
+     * @param array<array{title:string,path:string}> ...$groups
+     * @return list<array{title:string,path:string}>
+     * @since 0.2.0
+     */
+    public static function mergeAttachments(array ...$groups): array
+    {
+        $result = $seen = [];
+        foreach ($groups as $group) {
+            foreach ($group as $attachment) {
+                if (!is_array($attachment) || !is_string($attachment['path'] ?? null) || !is_string($attachment['title'] ?? null)) {
+                    continue;
+                }
+                $path = trim($attachment['path']);
+                if (!self::safePath($path)) {
+                    continue;
+                }
+                $url = self::publicUrl($path);
+                if (!isset($seen[$url])) {
+                    $result[] = ['title' => $attachment['title'], 'path' => $path];
+                    $seen[$url] = true;
+                }
+            }
+        }
+        return $result;
+    }
+
+    /**
      * Accept minutes, decimal minutes or a minutes:seconds duration, without rounding seconds.
      *
      * @since 0.2.0

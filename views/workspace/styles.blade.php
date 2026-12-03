@@ -1,3 +1,4 @@
+@include('sLMS::workspace.attachment-styles')
 <style>
     .slms-workspace { --slms-unit: var(--evo-ui-desktop-unit, 1px); min-width: 0; }
     .slms-workspace__header { display: flex; align-items: center; justify-content: space-between; gap: calc(16 * var(--slms-unit)); flex-wrap: wrap; padding: calc(18 * var(--slms-unit)) calc(22 * var(--slms-unit)); border-bottom: 1px solid var(--evo-ui-border); }
@@ -63,20 +64,9 @@
     .slms-workspace__editor button.evo-ui-table-link { border: 0; background: transparent; font: inherit; color: var(--evo-ui-primary); padding: 0; text-align: left; cursor: pointer; }
     .slms-workspace__question-navigation { display: flex; align-items: center; gap: calc(10 * var(--slms-unit)); margin-bottom: calc(24 * var(--slms-unit)); flex-wrap: wrap; }
     .slms-workspace__question-navigation select { flex: 1; min-width: calc(180 * var(--slms-unit)); }
-    .slms-workspace__fields > .evo-ui-field--modal.evo-ui-field--name-attachments { grid-template-columns: minmax(0, 1fr) auto; gap: calc(6 * var(--slms-unit)) calc(10 * var(--slms-unit)); align-items: center; }
-    .slms-workspace__fields > .evo-ui-field--name-attachments > .evo-ui-field__label { grid-column: 1; grid-row: 1; }
-    .slms-workspace__attachments-add { grid-column: 2; grid-row: 1; }
-    .slms-workspace__attachments-add > .evo-ui-btn { min-height: calc(28 * var(--slms-unit)); padding: calc(4 * var(--slms-unit)) calc(8 * var(--slms-unit)); font-size: .875rem; line-height: 1.25; }
-    .slms-workspace__attachments { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: stretch; gap: 0; min-width: 0; width: 100%; }
-    .slms-workspace__attachments--empty > p { margin: 0; }
-    .slms-workspace__attachment, .slms-workspace__attachment-head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) calc(96 * var(--slms-unit)); align-items: end; gap: calc(10 * var(--slms-unit)); width: 100%; }
-    .slms-workspace__attachment-head { padding: calc(3 * var(--slms-unit)) 0; color: var(--evo-ui-muted); font-size: .8rem; }
-    .slms-workspace__attachment { padding: calc(6 * var(--slms-unit)) 0; border-bottom: 1px solid var(--evo-ui-border); }
-    .slms-workspace__attachment > div { min-width: 0; }
-    .slms-workspace__attachment label { display: block; margin-bottom: calc(4 * var(--slms-unit)); font-size: .8rem; }
-    .slms-workspace__attachment .evo-ui-btn { width: calc(28 * var(--slms-unit)); height: calc(28 * var(--slms-unit)); min-width: 0; min-height: 0; flex-shrink: 0; padding: calc(4 * var(--slms-unit)); }
-    .slms-workspace__attachment .evo-ui-btn > svg { width: calc(16 * var(--slms-unit)); height: calc(16 * var(--slms-unit)); }
-    .slms-workspace__attachment > .slms-workspace__attachment-actions { justify-content: flex-end; gap: calc(6 * var(--slms-unit)); flex-wrap: nowrap; }
+    .slms-workspace__course-materials { grid-column: 1 / -1; padding: calc(10 * var(--slms-unit)) 0; border-bottom: 1px solid var(--evo-ui-border); font-size: .875rem; }
+    .slms-workspace__course-materials > summary { cursor: pointer; color: var(--evo-ui-muted); }
+    .slms-workspace__course-materials > button { margin-top: calc(8 * var(--slms-unit)); }
     .slms-workspace__lecture-heading { display: grid; grid-template-columns: minmax(0, 1fr) calc(154.88 * var(--slms-unit)); align-items: start; gap: calc(16 * var(--slms-unit)); min-width: 0; }
     .slms-workspace__lecture-heading-fields { display: grid; gap: calc(20 * var(--slms-unit)); min-width: 0; }
     .slms-workspace__lecture-heading > .evo-ui-field--name-details-image { gap: calc(8 * var(--slms-unit)); }
@@ -156,9 +146,6 @@
         .slms-workspace__form--lecture > .slms-workspace__fields > .evo-ui-field--name-video_url { grid-column: 1; }
         .slms-workspace__form--lecture > .slms-workspace__fields > .evo-ui-field--name-duration { grid-column: 2; }
     }
-    @media (min-width: 801px) {
-        .slms-workspace__attachment-label { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
-    }
     @media (max-width: 800px) {
         .slms-workspace__lecture-heading { grid-template-columns: minmax(0, 1fr); }
         .slms-workspace__lecture-heading > .evo-ui-field--name-details-image { order: -1; width: calc(154.88 * var(--slms-unit)); max-width: 100%; justify-self: end; }
@@ -166,8 +153,6 @@
         .slms-workspace__outline { display: none; position: static; max-height: none; border-right: 0; border-bottom: 1px solid var(--evo-ui-border); }
         .slms-workspace__outline.is-open { display: block; }
         .slms-workspace__navigation-toggle { display: inline-flex; margin: calc(14 * var(--slms-unit)); }
-        .slms-workspace__attachment { grid-template-columns: minmax(0, 1fr); }
-        .slms-workspace__attachment-head { display: none; }
         .slms-workspace__editor { padding: calc(18 * var(--slms-unit)) calc(14 * var(--slms-unit)); }
         .slms-workspace__editor-header { align-items: flex-start; flex-wrap: wrap; }
         .slms-workspace__header { padding: calc(16 * var(--slms-unit)) calc(14 * var(--slms-unit)); }
@@ -176,9 +161,5 @@
         .slms-workspace__add-menu { right: auto; left: 0; }
         .slms-workspace__lesson-summary { grid-template-columns: calc(18 * var(--slms-unit)) minmax(0, 1fr) calc(44 * var(--slms-unit)) calc(20 * var(--slms-unit)) calc(24 * var(--slms-unit)); gap: calc(6 * var(--slms-unit)); }
         .slms-workspace__inline-editor { padding-left: 0; }
-    }
-    @media (max-width: 480px) {
-        .slms-workspace__attachments-add > .evo-ui-btn { width: calc(28 * var(--slms-unit)); height: calc(28 * var(--slms-unit)); padding: 0; }
-        .slms-workspace__attachments-add .evo-ui-btn__label { display: none; }
     }
 </style>

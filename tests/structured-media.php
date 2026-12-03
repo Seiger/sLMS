@@ -5,9 +5,22 @@ function app($abstract = null, array $parameters = []) {
     $container = Illuminate\Container\Container::getInstance();
     return $abstract === null ? $container : $container->make($abstract, $parameters);
 }
-$testLoader = require is_file(dirname(__DIR__) . '/vendor/autoload.php') ? dirname(__DIR__) . '/vendor/autoload.php' : dirname(__DIR__, 3) . '/autoload.php';
+// A package checkout may reuse a site's dependencies without loading that site's sLMS classes.
+$testAutoload = getenv('SLMS_TEST_AUTOLOAD') ?: (is_file(dirname(__DIR__) . '/vendor/autoload.php') ? dirname(__DIR__) . '/vendor/autoload.php' : dirname(__DIR__, 3) . '/autoload.php');
+$testLoader = require $testAutoload;
 $testLoader->setClassMapAuthoritative(false);
 $testLoader->addPsr4('Seiger\\sLMS\\', dirname(__DIR__) . '/src/', true);
+$packageSource = dirname(__DIR__) . '/src/';
+foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($packageSource, FilesystemIterator::SKIP_DOTS)) as $sourceFile) {
+    if ($sourceFile->getExtension() === 'php') {
+        $class = 'Seiger\\sLMS\\' . str_replace(['/', '\\'], '\\', substr($sourceFile->getPathname(), strlen($packageSource), -4));
+        $testLoader->addClassMap([$class => $sourceFile->getPathname()]);
+    }
+}
+if (realpath((new ReflectionClass(Seiger\sLMS\Models\Course::class))->getFileName()) !== realpath($packageSource . 'Models/Course.php')) {
+    throw new RuntimeException('Tests must load the sLMS checkout under test.');
+}
+
 use Illuminate\Database\Capsule\Manager;
 use Illuminate\Database\Migrations\DatabaseMigrationRepository;
 use Illuminate\Support\Facades\Facade;
@@ -27,7 +40,7 @@ Facade::setFacadeApplication($container);
 $repository = new DatabaseMigrationRepository($db->getDatabaseManager(), 'migrations');
 $container->instance('migration.repository', $repository);
 $repository->createRepository();
-$migration = require dirname(__DIR__) . '/database/migrations/2026_12_01_000006_create_s_lms_schema.php';
+$migration = require dirname(__DIR__) . '/database/migrations/2026_12_03_000001_create_s_lms_schema.php';
 $migration->up();
 same(true, $db->schema()->hasColumn('s_lms_lessons', 'attachments'), 'Fresh schema');
 same(true, $db->schema()->hasColumn('s_lms_modules', 'assessment_enabled'), 'Fresh optional tests schema');
@@ -100,12 +113,18 @@ $_SESSION = ['mgrValidated' => true, 'mgrInternalKey' => 1, 'mgrRole' => 1];
 $GLOBALS['mediaTestEvo'] = new class {
     public array $modulesFromFile;
     public bool $write = true;
+    public bool $settingsPermission = true;
+    public bool $slmsPermission = true;
+    public bool $slmsSettingsPermission = true;
+    public array $cacheClears = [];
+    public function clearCache($type): void { $this->cacheClears[] = $type; }
     public array $editors = ['eTinyMCE', 'dTuiEditor'];
+    public array $configValues = [];
     public string $systemEditor = 'eTinyMCE';
     public function __construct() { $this->modulesFromFile = [md5('sLMS') => ['name' => 'sLMS']]; }
     public function getLoginUserID($context) { return 1; }
-    public function hasPermission($permission, $context = '') { return $permission !== 'save_document' || $this->write; }
-    public function getConfig($key, $fallback = '') { return $key === 'which_editor' ? $this->systemEditor : $fallback; }
+    public function hasPermission($permission, $context = '') { return ($permission !== 'save_document' || $this->write) && ($permission !== 'settings' || $this->settingsPermission) && ($permission !== 'slms' || $this->slmsPermission) && ($permission !== 'slms_settings' || $this->slmsSettingsPermission); }
+    public function getConfig($key, $fallback = '') { return $this->configValues[$key] ?? ($key === 'which_editor' ? $this->systemEditor : $fallback); }
     public function invokeEvent($event, array $parameters = []) {
         if ($event === 'OnRichTextEditorRegister') return $this->editors;
         if ($event === 'OnRichTextEditorInit') return ['<span data-test-editor="' . htmlspecialchars($parameters['editor']) . '"></span>'];
@@ -141,6 +160,8 @@ foreach ([
 }
 $db->table('s_lms_courses')->where('id', 1)->update(['details' => null]);
 echo "PASS course covers: saved details, subdirectory URLs, root paths, remote images and empty placeholders\n";
+require __DIR__ . '/course-order.php';
+require __DIR__ . '/course-materials.php';
 $provider = new Seiger\sLMS\Tables\CurriculumTableData(['parent_id' => 1], ['key' => 'slms.lessons']);
 $form = $provider->modalData(8);
 $form['duration'] = '21:30';
@@ -249,6 +270,10 @@ same($secondQuestion, $workspace->modalRecordId, 'Former introduction supports a
 echo "PASS optional tests: defaults, upgrade mapping, disable/re-enable, retained questions/attempts and guarded manager/learner access\n";
 
 require __DIR__ . '/module-workspace.php';
+require __DIR__ . '/course-materials-render.php';
+require __DIR__ . '/course-links.php';
+require __DIR__ . '/configuration.php';
+require __DIR__ . '/manager-menu.php';
 
 // Both native icon dragging and menu moves retain course scope and the unsaved editor.
 $workspace->requestOpen('lesson', 8);
@@ -299,7 +324,7 @@ $container->instance(Illuminate\Contracts\Foundation\Application::class, new cla
 });
 $compiler = new Illuminate\View\Compilers\BladeCompiler($files, sys_get_temp_dir());
 $compiler->anonymousComponentPath($uiRoot . '/views/components', 'evo');
-$templates = [...glob(dirname(__DIR__) . '/views/workspace/*.blade.php'), dirname(__DIR__) . '/views/livewire/course-workspace.blade.php', dirname(__DIR__) . '/views/index.blade.php'];
+$templates = [...glob(dirname(__DIR__) . '/views/workspace/*.blade.php'), dirname(__DIR__) . '/views/livewire/course-workspace.blade.php', dirname(__DIR__) . '/views/index.blade.php', dirname(__DIR__) . '/views/livewire/module-panel.blade.php'];
 foreach ($templates as $template) {
     $compiled = $compiler->compileString(file_get_contents($template));
     if (preg_match('/@(?:js|json|lang)\(/', $compiled)) throw new RuntimeException('Uncompiled Blade directive in ' . basename($template));

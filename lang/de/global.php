@@ -6,6 +6,7 @@ return [
         'create' => 'Kurs erstellen',
         'edit' => 'Kurs bearbeiten',
         'title' => 'Titel',
+        'position' => 'Reihenfolge',
         'slug' => 'Slug',
         'slug_form_help' => 'Bei einem neuen Kurs wird der Slug aus dem Titel erzeugt. Sie können ihn mit lateinischen Kleinbuchstaben, Ziffern und Bindestrichen zwischen Wörtern ändern.',
         'slug_help' => 'Verwenden Sie lateinische Kleinbuchstaben und Ziffern sowie Bindestriche zwischen Wörtern.',

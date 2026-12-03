@@ -12,6 +12,7 @@ use Seiger\sLMS\Models\Course;
 use Seiger\sLMS\Support\LessonMedia;
 use Seiger\sLMS\Support\ManagerAccess;
 use Symfony\Component\HttpKernel\Exception\HttpException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * Supplies course rows and saves the shared Evo UI create and edit form.
@@ -20,6 +21,8 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
  */
 class CoursesTableData implements ModuleTableProvider
 {
+    private const MAX_POSITION = 2147483647;
+
     /**
      * Receive the current search and sort state from the Evo UI table.
      *
@@ -54,25 +57,27 @@ class CoursesTableData implements ModuleTableProvider
         ManagerAccess::authorize();
 
         $sort = match ($this->state['sort'] ?? null) {
+            'id' => 'id',
             'title' => 'title',
             'slug' => 'slug',
             'status' => 'published',
-            default => 'id',
+            default => 'position',
         };
-        $direction = ($this->state['direction'] ?? null) === 'asc' ? 'asc' : 'desc';
+        $direction = ($this->state['direction'] ?? ($sort === 'position' ? 'asc' : 'desc')) === 'desc' ? 'desc' : 'asc';
 
         return $this->query()
             ->orderBy($sort, $direction)
             ->when($sort !== 'id', fn (Builder $query) => $query->orderBy('id'))
             ->forPage(max(1, $page), min(100, max(1, $perPage)))
-            ->get(['id', 'title', 'slug', 'published', 'details'])
+            ->get(['id', 'title', 'slug', 'position', 'published', 'details'])
             ->map(fn (Course $course): array => [
                 'id' => (int) $course->getKey(),
+                'position' => $course->position,
                 'cover' => [
                     'src' => $this->imageSrc((string) data_get($course->details, 'general.image', '')),
                     'alt' => $course->title,
                 ],
-                'title' => $course->title,
+                'title' => ['label' => $course->title, 'href' => $course->link, 'target' => '_blank'],
                 'slug' => $course->slug,
                 'status' => [
                     'label' => __("sLMS::global.courses." . ($course->published ? 'published' : 'draft')),
@@ -116,6 +121,23 @@ class CoursesTableData implements ModuleTableProvider
     }
 
     /**
+     * Keep order values readable without exposing reorder controls to managers lacking write access.
+     *
+     * @since 0.2.0
+     */
+    public function columns(array $columns): array
+    {
+        if (!ManagerAccess::allows(write: true)) {
+            foreach ($columns as &$column) {
+                if ($column['key'] === 'position') {
+                    $column['type'] = 'text';
+                }
+            }
+        }
+        return $columns;
+    }
+
+    /**
      * Supply the starting values for a new draft course.
      *
      * @return array<string, mixed>
@@ -125,7 +147,7 @@ class CoursesTableData implements ModuleTableProvider
     {
         ManagerAccess::authorize(write: true);
 
-        return ['title' => '', 'slug' => '', 'description' => '', 'published' => false, 'details' => $this->detailDefaults()];
+        return ['title' => '', 'slug' => '', 'description' => '', 'position' => $this->nextPosition(), 'published' => false, 'details' => $this->detailDefaults()];
     }
 
     /**
@@ -140,7 +162,7 @@ class CoursesTableData implements ModuleTableProvider
 
         $course = Course::query()->findOrFail($id);
 
-        return $course->only(['title', 'slug', 'description', 'published']) + [
+        return $course->only(['title', 'slug', 'description', 'position', 'published']) + [
             'details' => array_replace_recursive($this->detailDefaults(), $course->details ?? []),
         ];
     }
@@ -192,6 +214,7 @@ class CoursesTableData implements ModuleTableProvider
         }
 
         $course = $mode === 'edit' ? Course::query()->findOrFail($recordId) : new Course();
+        $data['position'] ??= $course->exists ? $course->position : $this->nextPosition();
         foreach (['title', 'slug', 'description'] as $field) {
             if (is_string($data[$field] ?? null)) {
                 $data[$field] = trim($data[$field]);
@@ -209,11 +232,17 @@ class CoursesTableData implements ModuleTableProvider
         if ($course->exists) {
             $slug->ignore($course);
         }
+        $slugRules = ['required', 'string', 'max:191', $slug];
+        // Editing order or content must not force renaming an imported legacy URL.
+        if (!$course->exists || ($data['slug'] ?? null) !== $course->slug) {
+            $slugRules[] = 'regex:/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/';
+        }
 
-        $attributes = Validator::make(['modalData' => Arr::only($data, ['title', 'slug', 'description', 'published'])], [
+        $attributes = Validator::make(['modalData' => Arr::only($data, ['title', 'slug', 'description', 'position', 'published'])], [
             'modalData.title' => ['required', 'string', 'max:255'],
-            'modalData.slug' => ['required', 'string', 'max:191', 'regex:/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/', $slug],
+            'modalData.slug' => $slugRules,
             'modalData.description' => ['nullable', 'string', 'max:16000'],
+            'modalData.position' => ['required', 'integer', 'min:0', 'max:' . self::MAX_POSITION],
             'modalData.published' => ['required', 'boolean'],
         ], [
             'modalData.slug.regex' => __('sLMS::global.courses.slug_help'),
@@ -222,6 +251,7 @@ class CoursesTableData implements ModuleTableProvider
             'modalData.title' => __('sLMS::global.courses.title'),
             'modalData.slug' => __('sLMS::global.courses.slug'),
             'modalData.description' => __('sLMS::global.courses.description'),
+            'modalData.position' => __('sLMS::global.courses.position'),
             'modalData.published' => __('sLMS::global.courses.published'),
         ])->validate()['modalData'];
 
@@ -236,17 +266,97 @@ class CoursesTableData implements ModuleTableProvider
         return (int) $course->getKey();
     }
 
+    /**
+     * Move a course in the complete catalogue, independently of the current page or search filter.
+     *
+     * @since 0.2.0
+     */
+    public function moveRow(int $id, string $direction): void
+    {
+        ManagerAccess::authorize(write: true);
+        if (!in_array($direction, ['up', 'down'], true)) {
+            throw new HttpException(422);
+        }
+        $this->changeOrder($id, null, $direction === 'down');
+    }
+
+    /**
+     * Place a course before or after a sibling using the shared Evo UI drag action.
+     *
+     * @since 0.2.0
+     */
+    public function reorderRow(int $id, int $targetId, string $placement): void
+    {
+        ManagerAccess::authorize(write: true);
+        if (!in_array($placement, ['before', 'after'], true)) {
+            throw new HttpException(422);
+        }
+        if ($id !== $targetId) {
+            $this->changeOrder($id, $targetId, $placement === 'after');
+        }
+    }
+
+    /**
+     * Append new courses after the complete catalogue while respecting the database integer limit.
+     *
+     * @since 0.2.0
+     */
+    private function nextPosition(): int
+    {
+        $maximum = Course::query()->max('position');
+        return $maximum === null ? 0 : min(self::MAX_POSITION, (int) $maximum + 1);
+    }
+
+    /**
+     * Lock courses in ID order and update positions only, retaining content, IDs and timestamps.
+     *
+     * @since 0.2.0
+     */
+    private function changeOrder(int $id, ?int $targetId, bool $after): void
+    {
+        Course::resolveConnection()->transaction(static function () use ($id, $targetId, $after): void {
+            $rows = Course::query()->orderBy('id')->lockForUpdate()->get(['id', 'position'])
+                ->sortBy([['position', 'asc'], ['id', 'asc']])->keyBy('id');
+            $ids = $rows->keys()->all();
+            $index = array_search($id, $ids, true);
+            if ($index === false) {
+                throw new NotFoundHttpException();
+            }
+            array_splice($ids, $index, 1);
+            if ($targetId === null) {
+                $destination = $index + ($after ? 1 : -1);
+            } else {
+                $target = array_search($targetId, $ids, true);
+                if ($target === false) {
+                    throw new NotFoundHttpException();
+                }
+                $destination = $target + (int) $after;
+            }
+            if ($destination < 0 || $destination > count($ids) || $destination === $index) {
+                return;
+            }
+            array_splice($ids, $destination, 0, [$id]);
+            foreach ($ids as $position => $courseId) {
+                $record = $rows[$courseId];
+                if ($record->position !== $position) {
+                    Course::query()->whereKey($courseId)->update(['position' => $position]);
+                }
+            }
+        }, 3);
+    }
+
     private function detailFields(): array
     {
         return array_filter(config('slms.courses.table.modal.fields', []), static fn (array $field): bool => str_starts_with($field['name'], 'details.'));
     }
 
+    /** Include empty repeater lists so older courses open with a complete editable payload. */
     private function detailDefaults(): array
     {
         $data = ['details' => []];
         foreach ($this->detailFields() as $field) {
-            if (array_key_exists('default', $field)) {
-                Arr::set($data, $field['name'], $field['default']);
+            if (array_key_exists('default', $field) || $field['type'] === 'repeater') {
+                Arr::set($data, $field['name'], $field['default'] ?? []);
             }
         }
 
@@ -265,6 +375,15 @@ class CoursesTableData implements ModuleTableProvider
             $key = 'modalData.' . $name;
             $rules[$key] = ['sometimes', ...$field['rules']];
             $labels[$key] = __($field['label']);
+
+            if ($field['type'] === 'repeater') {
+                $rules[$key . '.*'] = ['array:' . implode(',', array_column($field['fields'], 'name'))];
+                foreach ($field['fields'] as $child) {
+                    $rules[$key . '.*.' . $child['name']] = $child['rules'];
+                    $labels[$key . '.*.' . $child['name']] = __($child['label']);
+                }
+                continue;
+            }
 
             if ($field['type'] !== 'builder') {
                 continue;

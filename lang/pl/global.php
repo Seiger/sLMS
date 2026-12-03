@@ -6,6 +6,7 @@ return [
         'create' => 'Utwórz kurs',
         'edit' => 'Edytuj kurs',
         'title' => 'Tytuł',
+        'position' => 'Kolejność',
         'slug' => 'Slug',
         'slug_form_help' => 'Slug nowego kursu powstaje z tytułu. Możesz go zmienić, używając małych liter łacińskich, cyfr i łączników między słowami.',
         'slug_help' => 'Używaj małych liter łacińskich, cyfr i łączników między słowami.',

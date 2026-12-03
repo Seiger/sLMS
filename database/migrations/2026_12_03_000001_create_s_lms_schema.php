@@ -7,12 +7,18 @@ use Illuminate\Support\Facades\DB;
 use Seiger\sLMS\Support\LessonMediaUpgrade;
 
 /**
- * Defines module trainers and optional tests while preserving existing learning data.
+ * Defines course order, module trainers and optional tests while preserving learning data.
  *
  * @since 0.2.0
  */
 return new class extends Migration
 {
+    private const PREVIOUS_PERMISSIONS_SCHEMA = '2026_12_03_000008_create_s_lms_schema';
+
+    private const PREVIOUS_ORDER_SCHEMA = '2026_12_02_000007_create_s_lms_schema';
+
+    private const PREVIOUS_COURSE_SCHEMA = '2026_12_01_000006_create_s_lms_schema';
+
     private const MEDIA_PREDECESSOR = '2026_11_17_000003_create_s_lms_schema';
 
     private const PREVIOUS_WORKSPACE_SCHEMA = '2026_11_22_000004_create_s_lms_schema';
@@ -50,6 +56,19 @@ return new class extends Migration
                 $table->json('details')->nullable();
             });
         }
+        if (!Schema::hasColumn('s_lms_courses', 'position')) {
+            Schema::table('s_lms_courses', static function (Blueprint $table): void {
+                $table->unsignedInteger('position')->default(0);
+                $table->index(['position', 'id']);
+            });
+            // Existing catalogues retain their ID order; never seed project-specific positions.
+            $position = 0;
+            DB::table('s_lms_courses')->select('id')->orderBy('id')->chunkById(100, static function ($courses) use (&$position): void {
+                foreach ($courses as $course) {
+                    DB::table('s_lms_courses')->where('id', $course->id)->update(['position' => $position++]);
+                }
+            });
+        }
         $addingAssessmentSetting = !Schema::hasColumn('s_lms_modules', 'assessment_enabled');
         $hasLegacyKind = Schema::hasColumn('s_lms_modules', 'kind');
         if ($addingAssessmentSetting) {
@@ -78,6 +97,7 @@ return new class extends Migration
             }
         }
         LessonMediaUpgrade::run();
+        $this->permissions();
     }
 
     /**
@@ -90,11 +110,55 @@ return new class extends Migration
         $repository = app('migration.repository');
         $previous = $repository->repositoryExists() ? $repository->getRan() : [];
         // An upgrade rollback must not discard source backups or existing learning data.
-        if (array_intersect($previous, [self::PREVIOUS_MODULE_SCHEMA, self::PREVIOUS_WORKSPACE_SCHEMA, self::MEDIA_PREDECESSOR, self::PREVIOUS_ATTEMPTS_SCHEMA, self::PREVIOUS_SCHEMA, ...array_values(self::PREVIOUS_MIGRATIONS)])) {
+        if (array_intersect($previous, [self::PREVIOUS_PERMISSIONS_SCHEMA, self::PREVIOUS_ORDER_SCHEMA, self::PREVIOUS_COURSE_SCHEMA, self::PREVIOUS_MODULE_SCHEMA, self::PREVIOUS_WORKSPACE_SCHEMA, self::MEDIA_PREDECESSOR, self::PREVIOUS_ATTEMPTS_SCHEMA, self::PREVIOUS_SCHEMA, ...array_values(self::PREVIOUS_MIGRATIONS)])) {
             return;
         }
+        $this->removePermissions();
         foreach (array_reverse(array_keys($this->tables())) as $table) {
             Schema::dropIfExists($table);
+        }
+    }
+
+    /**
+     * Register the shared role flags idempotently without granting access to non-administrator roles.
+     *
+     * @since 0.2.0
+     */
+    private function permissions(): void
+    {
+        if (!Schema::hasTable('permissions_groups') || !Schema::hasTable('permissions')) return;
+        $group = DB::table('permissions_groups')->where('name', 'Seiger packages')->first();
+        $groupId = $group?->id ?? DB::table('permissions_groups')->insertGetId([
+            'name' => 'Seiger packages', 'lang_key' => 'seiger_packages', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        foreach (['slms' => ['Access sLMS Interface', 'permission_access'], 'slms_settings' => ['Configure sLMS', 'permission_settings']] as $key => [$name, $label]) {
+            $values = ['name' => $name, 'lang_key' => 'sLMS::configuration.' . $label, 'group_id' => $groupId, 'disabled' => 0, 'updated_at' => now()];
+            if (DB::table('permissions')->where('key', $key)->exists()) {
+                DB::table('permissions')->where('key', $key)->update($values);
+            } else {
+                DB::table('permissions')->insert(['key' => $key, 'created_at' => now()] + $values);
+            }
+            if (Schema::hasTable('role_permissions') && !DB::table('role_permissions')->where('role_id', 1)->where('permission', $key)->exists()) {
+                DB::table('role_permissions')->insert(['role_id' => 1, 'permission' => $key, 'created_at' => now(), 'updated_at' => now()]);
+            }
+        }
+    }
+
+    /**
+     * Remove only sLMS role flags on a fresh rollback, retaining other packages and their shared group.
+     *
+     * @since 0.2.0
+     */
+    private function removePermissions(): void
+    {
+        if (Schema::hasTable('role_permissions')) DB::table('role_permissions')->whereIn('permission', ['slms', 'slms_settings'])->delete();
+        if (!Schema::hasTable('permissions')) return;
+        DB::table('permissions')->whereIn('key', ['slms', 'slms_settings'])->delete();
+        if (Schema::hasTable('permissions_groups')) {
+            $group = DB::table('permissions_groups')->where('name', 'Seiger packages')->first();
+            if ($group && !DB::table('permissions')->where('group_id', $group->id)->exists()) {
+                DB::table('permissions_groups')->where('id', $group->id)->delete();
+            }
         }
     }
 
@@ -115,8 +179,10 @@ return new class extends Migration
                 $table->string('title');
                 $table->text('description')->nullable();
                 $table->boolean('published')->default(false);
+                $table->unsignedInteger('position')->default(0);
                 $table->json('details')->nullable();
                 $table->timestamps();
+                $table->index(['position', 'id']);
             },
             's_lms_modules' => static function (Blueprint $table): void {
                 $table->engine = 'InnoDB';

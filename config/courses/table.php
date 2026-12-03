@@ -9,8 +9,9 @@ return [
     'per_page_options' => [15, 30, 50, 100],
     'views' => ['table', 'list'],
     'default_view' => 'table',
-    'default_sort' => 'id',
-    'default_direction' => 'desc',
+    'default_sort' => 'position',
+    'default_direction' => 'asc',
+    'reorder' => ['enabled' => true, 'sort' => 'position'],
     'search' => ['enabled' => true],
     'filters' => [
         [
@@ -25,9 +26,10 @@ return [
         ],
     ],
     'columns' => [
+        ['key' => 'position', 'type' => 'position', 'label' => 'sLMS::global.courses.position', 'class' => 'evo-ui-table__number-column', 'sortable' => true, 'default_direction' => 'asc'],
         ['key' => 'id', 'type' => 'text', 'label' => 'ID', 'class' => 'evo-ui-table__number-column evo-ui-table__id-column', 'sortable' => true, 'default_direction' => 'desc'],
         ['key' => 'cover', 'type' => 'image', 'label' => '', 'class' => 'evo-ui-table__image-column'],
-        ['key' => 'title', 'type' => 'text', 'label' => 'sLMS::global.courses.title', 'class' => 'evo-ui-table__title-column', 'sortable' => true],
+        ['key' => 'title', 'type' => 'link', 'label' => 'sLMS::global.courses.title', 'class' => 'evo-ui-table__title-column', 'sortable' => true],
         ['key' => 'slug', 'type' => 'text', 'label' => 'sLMS::global.courses.slug', 'sortable' => true],
         ['key' => 'status', 'type' => 'badge', 'label' => 'sLMS::global.courses.status', 'sortable' => true],
     ],
@@ -35,7 +37,7 @@ return [
         'image' => 'cover',
         'title' => 'title',
         'subtitle' => 'slug',
-        'meta' => ['id', 'status'],
+        'meta' => ['position', 'id', 'status'],
     ],
     'actions' => [
         [

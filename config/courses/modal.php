@@ -50,6 +50,7 @@ $blocks = [
 
 $tabs = [
     ['name' => 'general', 'label' => $label('general'), 'icon' => 'settings'],
+    ['name' => 'materials', 'label' => 'sLMS::workspace.section_materials', 'icon' => 'paperclip'],
     ['name' => 'certificate', 'label' => $label('certificate'), 'icon' => 'award'],
     ['name' => 'uk', 'label' => 'UA', 'icon' => 'file-text'],
     ['name' => 'en', 'label' => 'EN', 'icon' => 'file-text'],
@@ -61,6 +62,7 @@ $tabs = [
 
 $fields = [
     ['name' => 'title', 'type' => 'text', 'label' => 'sLMS::global.courses.title', 'tab' => 'general', 'live' => true, 'rules' => ['required', 'string', 'max:255'], 'span' => 'full'],
+    ['name' => 'position', 'type' => 'number', 'label' => 'sLMS::global.courses.position', 'tab' => 'general', 'min' => 0, 'step' => 1, 'rules' => ['required', 'integer', 'min:0', 'max:2147483647']],
     ['name' => 'description', 'type' => 'textarea', 'label' => 'sLMS::global.courses.description', 'tab' => 'general', 'rows' => 3, 'rules' => ['nullable', 'string', 'max:16000'], 'span' => 'full'],
     $field('details.general.image', 'image', 'cover', $path, ['tab' => 'general']),
     $field('details.general.mobile_image', 'image', 'mobile_cover', $path, ['tab' => 'general']),
@@ -78,6 +80,23 @@ $fields = [
     $field('details.certificate.name_font_size', 'number', 'name_font_size', ['nullable', 'integer', 'min:1', 'max:2147483647'], ['tab' => 'certificate', 'min' => 1]),
     $field('details.certificate.image', 'image', 'certificate_image', $path, ['tab' => 'certificate', 'span' => 'full']),
     $field('details.certificate.filename', 'text', 'certificate_filename', $text, ['tab' => 'certificate', 'span' => 'full']),
+];
+
+$fields[] = [
+    'name' => 'details.attachments', 'type' => 'repeater', 'label' => 'sLMS::workspace.section_materials',
+    'tab' => 'materials', 'span' => 'full', 'view' => 'sLMS::workspace.attachments',
+    'help' => 'sLMS::workspace.course_materials_help', 'rules' => ['array', 'list'],
+    'add_label' => 'sLMS::workspace.add_attachment', 'default_item' => ['title' => '', 'path' => ''],
+    'fields' => [
+        ['name' => 'title', 'type' => 'text', 'label' => 'sLMS::workspace.attachment_title', 'rules' => ['required', 'string', 'max:255']],
+        ['name' => 'path', 'type' => 'text', 'label' => 'sLMS::workspace.attachment_path', 'rules' => [
+            'required', 'string', 'max:2048', static function ($attribute, $value, $fail): void {
+                if (!is_string($value) || !\Seiger\sLMS\Support\LessonMedia::safePath($value)) {
+                    $fail(__('sLMS::workspace.invalid_media_path'));
+                }
+            },
+        ]],
+    ],
 ];
 
 foreach (['uk', 'en'] as $locale) {

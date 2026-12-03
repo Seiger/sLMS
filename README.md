@@ -13,6 +13,14 @@ sLMS is a learning management package for Evolution CMS. It is being developed t
 
 In the manager, **Modules → Courses** opens the course overview. Use the **Courses** tab to manage courses and open their modules. Lectures can be edited in the module list. Each module supports zero or more trainers and one optional test with questions and answer options.
 
+Courses have their own `position`: edit the Order field, use arrows or drag catalogue rows. The default order is position followed by ID; new courses append.
+
+Course settings include shared materials for every lecture. Lectures can also keep their own attachments; `$lesson->materials()` returns the combined list without duplicate file URLs.
+
+Course titles open a public URL in a new tab. Configure its site-relative base path in the **Configuration** tab; see [configuration](docs/en/configuration.md). The site supplies the corresponding course route and template.
+
+Defaults stay in `config/sLMSSettings.php`; only changed settings create a site override in `core/custom/config/seiger/settings/sLMS.php`. The Seiger packages role group provides separate `slms` and `slms_settings` permissions for module access and configuration.
+
 Signed-in learners can take tests in published modules, save a draft, and submit it for scoring.
 
 ## Installation

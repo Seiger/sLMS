@@ -41,17 +41,20 @@ class ModulePanel extends Component
     public string $courseSection = 'program';
 
     /**
-     * Keep the selected tab within the two sections offered by sLMS.
+     * Keep navigation within the permitted sLMS sections.
      *
      * @since 0.1.0
      */
     public function updatedActiveTab(): void
     {
-        if (!in_array($this->activeTab, ['courses', 'overview'], true)) {
+        if (!in_array($this->activeTab, ['courses', 'overview', 'configuration'], true)) {
             $this->activeTab = self::DEFAULT_TAB;
         }
 
-        if ($this->activeTab === self::DEFAULT_TAB) {
+        if ($this->activeTab === 'configuration') {
+            ConfigurationForm::authorizeAccess();
+        }
+        if ($this->activeTab !== 'courses') {
             $this->courseId = $this->moduleId = null;
             $this->assessment = false;
         }
@@ -130,11 +133,14 @@ class ModulePanel extends Component
         ManagerAccess::authorize();
 
         $isOverview = $this->activeTab === 'overview';
-        $schemaReady = Schema::hasTable((new Course())->getTable())
+        $isConfiguration = $this->activeTab === 'configuration';
+        if ($isConfiguration) ConfigurationForm::authorizeAccess();
+        $schemaReady = $isConfiguration || (Schema::hasTable((new Course())->getTable())
+            && Schema::hasColumn((new Course())->getTable(), 'position')
             && (!$isOverview && $this->courseId === null
-                || (Schema::hasTable((new Module())->getTable()) && Schema::hasTable((new Lesson())->getTable())));
+                || (Schema::hasTable((new Module())->getTable()) && Schema::hasTable((new Lesson())->getTable()))));
 
-        $course = $schemaReady && $this->courseId !== null ? Course::query()->findOrFail($this->courseId) : null;
+        $course = !$isConfiguration && $schemaReady && $this->courseId !== null ? Course::query()->findOrFail($this->courseId) : null;
         $module = $course !== null && $this->moduleId !== null ? $course->modules()->findOrFail($this->moduleId) : null;
         $assessmentReady = !$this->assessment || $module === null
             || (Schema::hasTable((new Assessment())->getTable())
@@ -145,6 +151,7 @@ class ModulePanel extends Component
             'tabs' => [
                 ['key' => 'overview', 'label' => 'sLMS::global.overview.title', 'icon' => 'layout-dashboard'],
                 ['key' => 'courses', 'label' => 'sLMS::global.courses.list', 'icon' => 'book'],
+                ...(ConfigurationForm::canConfigure() ? [['key' => 'configuration', 'label' => 'sLMS::configuration.title', 'icon' => 'settings']] : []),
             ],
             'schemaReady' => $schemaReady,
             'overview' => $schemaReady && $isOverview ? $this->overview() : null,

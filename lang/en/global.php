@@ -6,6 +6,7 @@ return [
         'create' => 'Create course',
         'edit' => 'Edit course',
         'title' => 'Title',
+        'position' => 'Order',
         'slug' => 'Slug',
         'slug_form_help' => 'A new course gets its slug from the title. You can edit it using lowercase Latin letters, digits, and hyphens between words.',
         'slug_help' => 'Use lowercase Latin letters, numbers and hyphens between words.',

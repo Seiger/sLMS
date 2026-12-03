@@ -25,7 +25,7 @@ Bei einer autoritativen Composer-Klassenkarte führen Sie nach dem Hinzufügen d
 
 ## Strukturierte Medien (0.2.0)
 
-Die einzige Migration `2026_12_01_000006_create_s_lms_schema.php` erstellt die gesamte Struktur und aktualisiert bestehende Installationen. Nach dem Composer-Update die Paketmigration ausführen. Der neue Name sorgt dafür, dass bereits migrierte Installationen das Upgrade erhalten.
+Die einzige Migration `2026_12_03_000001_create_s_lms_schema.php` erstellt die gesamte Struktur und aktualisiert bestehende Installationen. Nach dem Composer-Update die Paketmigration ausführen. Der neue Name sorgt dafür, dass bereits migrierte Installationen das Upgrade erhalten.
 
 `Module.assessment_enabled` ist ein Boolean mit Standardwert false. Das Upgrade aktiviert Module mit gespeichertem Test, lässt andere deaktiviert und entfernt `kind`. Erneutes Ausführen erhält den gespeicherten Schalter. Deaktivieren löscht keine Testdaten. Frageneditor, CourseWorkspace und AssessmentAccess prüfen die Einstellung für alle Teilnehmeraktionen. `Lesson.video_url`: optionale HTTP(S)-URL; `duration_seconds`: ganze Sekunden; `attachments`: JSON-Liste `{title, path}`; `details`: Metadaten mit `image` und `list_image`. Die Eingabe zeigt `Min:Sek`; `content` bleibt HTML.
 
@@ -72,7 +72,7 @@ Der rechte Bereich beginnt mit der Überschrift oder dem Formular des ausgewähl
 
 `lesson-inline` nutzt den bestehenden Provider mit vollständigem `modalData` und verkürzter Feldliste. Nur eine aktive Form wird gerendert. `enable-test`, `disable-test` und `remove-trainer` prüfen ungespeicherte Änderungen und Kurszugehörigkeit. Metadaten, Anhänge und Trainer werden nur für das ausgewählte Modul geladen.
 
-Die einzige Migration `2026_12_01_000006_create_s_lms_schema.php` ergänzt bestehende Installationen um Trainer. Paketmigrationen nach dem Deployment ausführen; bei autoritativer Klassenliste zuerst `composer dump-autoload --classmap-authoritative` in `core` ausführen. Vorher ist das Hinzufügen von Trainern gesperrt. Projektdaten werden nicht importiert.
+Die einzige Migration `2026_12_03_000001_create_s_lms_schema.php` ergänzt bestehende Installationen um Trainer. Paketmigrationen nach dem Deployment ausführen; bei autoritativer Klassenliste zuerst `composer dump-autoload --classmap-authoritative` in `core` ausführen. Vorher ist das Hinzufügen von Trainern gesperrt. Projektdaten werden nicht importiert.
 
 `php tests/structured-media.php` bindet `tests/module-workspace.php` ein und prüft Trainer-CRUD, Kursgrenzen, schnelle Änderungen, Medienerhalt, Versuche, Rechte und echtes Blade-Rendering in temporärem SQLite. JS: `node tests/outline-menu.js` und `node tests/editor-dirty.js`.
 
@@ -87,3 +87,5 @@ Der reaktive Formularzustand aktualisiert `window.documentDirty` und die Klasse 
 `Lesson.details.content_editor` speichert den Editornamen mit der Lektion, ohne neue Migration. `CourseWorkspace` prüft die verfügbaren Editoren über Evo UI: zuerst die gespeicherte Auswahl, dann den aktuellen Systemeditor, danach den ersten verfügbaren Editor oder `none`. Die Auswahl zeigt den tatsächlich verwendeten Editor. Beim Speichern wird ein nicht mehr verfügbarer Name ersetzt; ältere Clients ohne dieses Feld erhalten den gespeicherten Wert.
 
 Das Feld `content` verwendet den unterstützten eigenen `view` `workspace.rich-editor`. Vor `selectModalEditor()` synchronisiert der Adapter den Text; der Server prüft Schreibrecht, Kurszugehörigkeit und aktives Feld. Eine Revision des Formularschlüssels und `id_suffix` erzwingen den Austausch des Editorbereichs außerhalb von `wire:ignore`. Die alte TinyMCE- oder dTuiEditor-Instanz wird entfernt, die neue erhält den aktuellen Text. Die Auswahl bleibt bis zum erfolgreichen Speichern ungespeichert. Der Adapter liest Inhalt und Ereignisse beider Editoren und hält den Arbeitsbereich für asynchrone Aufrufe nach dem Formularaustausch fest. Prüfungen: `tests/editor-selection.php` über `php tests/structured-media.php` sowie `node tests/editor-dirty.js`.
+
+Für einen Paket-Checkout ohne eigene Abhängigkeiten setzen Sie `SLMS_TEST_AUTOLOAD` auf `core/vendor/autoload.php` der Website und starten `php tests/structured-media.php`. Der Test lädt ausdrücklich die Klassen dieses Checkouts, prüft den Modellpfad und verwendet eine separate SQLite-Datenbank statt der Website-Datenbank.

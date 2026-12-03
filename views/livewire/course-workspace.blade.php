@@ -258,7 +258,7 @@
     <div @class(['slms-workspace__layout', 'slms-workspace__layout--settings' => $selection === 'settings'])>
         @if($selection === 'settings')
             <aside class="slms-workspace__outline" x-bind:class="{ 'is-open': navigationOpen }" aria-label="@lang('sLMS::workspace.settings')">
-                @foreach(['general' => 'settings', 'page' => 'file-text', 'certificate' => 'award', 'notifications' => 'bell', 'seo' => 'search', 'publication' => 'eye'] as $section => $icon)
+                @foreach(['general' => 'settings', 'materials' => 'paperclip', 'page' => 'file-text', 'certificate' => 'award', 'notifications' => 'bell', 'seo' => 'search', 'publication' => 'eye'] as $section => $icon)
                     <button type="button" @class(['slms-workspace__link', 'is-active' => $settingsSection === $section]) @if($settingsSection === $section) aria-current="page" @endif x-on:click="goSettings(@js($section))"><x-evo::icon :name="$icon" /> {{ __('sLMS::workspace.section_' . $section) }}</button>
                 @endforeach
             </aside>
@@ -460,15 +460,16 @@
                     @if($record->video_url && \Seiger\sLMS\Support\LessonMedia::safePath($record->video_url))
                         <p><a class="evo-ui-table-link" href="{{ $record->video_url }}" target="_blank" rel="noopener noreferrer">@lang('sLMS::workspace.video_url')</a></p>
                     @endif
-                    @foreach($record->attachments ?? [] as $attachment)
+                    @foreach($record->materials() as $attachment)
                         @if(\Seiger\sLMS\Support\LessonMedia::safePath($attachment['path'] ?? ''))
-                            <p><a class="evo-ui-table-link" href="{{ $attachment['path'] }}" target="_blank" rel="noopener noreferrer">{{ $attachment['title'] }}</a></p>
+                            <p><a class="evo-ui-table-link" href="{{ \Seiger\sLMS\Support\LessonMedia::publicUrl($attachment['path']) }}" target="_blank" rel="noopener noreferrer">{{ $attachment['title'] }}</a></p>
                         @endif
                     @endforeach
                 @endif
             @endif
 
             @if($moduleOverview && $module)
+                @include('sLMS::workspace.course-materials')
                 @include('sLMS::workspace.module-overview')
             @endif
         </section>

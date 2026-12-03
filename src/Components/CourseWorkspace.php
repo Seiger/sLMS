@@ -94,7 +94,7 @@ class CourseWorkspace extends ModuleTable
     {
         ManagerAccess::authorize();
         $locale = $locale === '' ? $this->settingsLocale : $locale;
-        if (!in_array($section, ['general', 'page', 'certificate', 'notifications', 'seo', 'publication'], true)
+        if (!in_array($section, ['general', 'materials', 'page', 'certificate', 'notifications', 'seo', 'publication'], true)
             || !in_array($locale, ['uk', 'en'], true)) {
             throw new NotFoundHttpException();
         }
